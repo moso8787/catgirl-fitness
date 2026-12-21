@@ -140,12 +140,12 @@
     box.classList.add('walking');
     const el = document.createElement('div'); el.id = 'cgBall'; el.textContent = '\u{1F9F6}';
     document.body.appendChild(el); ballEl = el;
-    walkImg.style.height = 'min(205px,28vh)';
+    walkImg.style.height = 'min(185px,25vh)';
     walkImg.style.bottom = Math.max(0, innerHeight - ground - 3) + 'px';
     walkImg.hidden = false; walkImg.style.left = '0px';
     setFrames(RFRAMES, 85);
     const startX = pr.left + pr.width / 2;
-    let W = (walkImg.getBoundingClientRect().height || 205) * 517 / 383;
+    let W = (walkImg.getBoundingClientRect().height || 185) * 517 / 383;
     let x = startX - W / 2, dir = tx < startX ? -1 : 1;
     const THROW = 650, sx = startX, sh = pr.height * 0.45;
     let bx = sx, bh = sh, bvx = 0, bvy = 0, rot = 0;
