@@ -25,7 +25,7 @@
     '#cgSleep[hidden]{display:none}' +
     '#cg.asleep #cgCanvas,#cg.walking #cgCanvas{visibility:hidden}' +
     (/[?&]debug\b/.test(location.search) ? '' : '#cgChips{display:none!important}') +
-    '#cgWalk{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));z-index:19;height:min(285px,38vh);width:auto;cursor:pointer;will-change:transform;user-select:none;-webkit-user-drag:none}';
+    '#cgWalk{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));z-index:19;height:min(256px,34vh);width:auto;cursor:pointer;will-change:transform;user-select:none;-webkit-user-drag:none}';
   document.head.appendChild(st);
 
   const sleepImg = document.createElement('img');
@@ -96,9 +96,9 @@
     wAnim = setInterval(() => { wf = (wf + 1) % WFRAMES.length; walkImg.src = WFRAMES[wf]; }, 200);
     state = 'walking';
     box.classList.add('walking');
-    const w = pr.width, SPEED = 175; /* px per second */
+    const w = pr.width, SPEED = 158; /* px per second */
     /* feet on the same ground line as the Live2D figure: the bottom edge of the panel */
-    walkImg.style.bottom = Math.max(0, innerHeight - pr.bottom - 4) + 'px';
+    walkImg.style.bottom = Math.max(0, innerHeight - pr.bottom - 3) + 'px';
     walkImg.hidden = false; walkImg.style.left = '0px';
     let x = startX, dir = -1, t0 = 0, last = 0;
     const flip = () => { walkImg.style.transform = `translateX(${x}px) scaleX(${dir < 0 ? -1 : 1})`; };
