@@ -99,19 +99,20 @@
     clearTimeout(fadeT); clearInterval(typeT);
     const my = ++sayId;
     bub.hidden = false; bub.textContent = '';
-    if (cg && EMO.includes(emo)) cg.setExp(emo, 6000);
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; speaking = false; }
+    const begin = (per) => { if (cg && EMO.includes(emo)) cg.setExp(emo, 6000); typeOut(text, per); };
     if (voice && !silent && tok()) {
-      /* fetch the voice first, then show the text and play together so subtitle and voice stay in sync */
+      /* fetch the voice first, then show the text, expression and play together so subtitle, voice and motion stay in sync */
       typing = false; bub.textContent = '…';
-      speak(text, emo).then((ms) => {
-        if (my !== sayId) return;
-        typeOut(text, ms ? Math.max(40, Math.min(170, (ms * 0.92) / Math.max(1, text.length))) : 75);
+      return speak(text, emo).then((ms) => {
+        if (my !== sayId) return false;
+        begin(ms ? Math.max(40, Math.min(170, (ms * 0.92) / Math.max(1, text.length))) : 75);
+        return true;
       });
-      return;
     }
-    typeOut(text, 75);
+    begin(75);
     if (voice && !silent) speak(text, emo);
+    return Promise.resolve(true);
   }
   window.__cgSay = (t, e, sl) => say(t, e, sl);
   async function speak(text, emo) {
@@ -173,8 +174,8 @@
       const t = String(v && v.reply || '').trim();
       if (!t) throw { code: 'bad' };
       hist.push({ r: 'a', t });
-      say(t.slice(0, 120), v.emotion);
-      if (window.__cgAct && v.action) window.__cgAct(v.action);
+      const started = say(t.slice(0, 120), v.emotion);
+      Promise.resolve(started).then((ok) => { if (ok !== false && window.__cgAct && v.action) window.__cgAct(v.action); });
     } catch (err) {
       say(err && err.code === 'bad_token' ? '大腦密碼不對喵，到左下角「⚙ AI 設定」再貼一次。' : err && err.code === 'rate_limited' ? '我有點累了喵，等一下再聊。' : err && err.code === 'not_granted' ? '還沒設定金鑰喵，按左下角「⚙ AI 設定」貼上金鑰。' : '剛剛沒聽清楚喵，再說一次好嗎？', 'shy');
     }

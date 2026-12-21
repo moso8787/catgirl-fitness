@@ -6,7 +6,7 @@
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const SLEEP_AFTER = 4 * 60000;
   const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/sleep/sleep_0${i}.webp?v=4`);
-  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp?v=4`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
+  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp?v=5`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
   WFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
   const RFRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/run/run_0${i}.webp?v=4`);
   RFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
