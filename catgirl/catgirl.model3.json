@@ -1,0 +1,83 @@
+{
+ "Version": 3,
+ "FileReferences": {
+  "Moc": "catgirl_fullbody_v9.moc3",
+  "Textures": [
+   "texture_00.webp"
+  ],
+  "Physics": "catgirl_fullbody_v9.physics3.json",
+  "Motions": {
+   "Sway": [
+    {
+     "File": "sway.motion3.json",
+     "FadeInTime": 0.2,
+     "FadeOutTime": 0.3
+    }
+   ],
+   "Hop": [
+    {
+     "File": "hop.motion3.json",
+     "FadeInTime": 0.2,
+     "FadeOutTime": 0.3
+    }
+   ],
+   "Nod": [
+    {
+     "File": "nod.motion3.json",
+     "FadeInTime": 0.2,
+     "FadeOutTime": 0.3
+    }
+   ],
+   "Tilt": [
+    {
+     "File": "tilt.motion3.json",
+     "FadeInTime": 0.2,
+     "FadeOutTime": 0.3
+    }
+   ]
+  },
+  "Expressions": [
+   {
+    "Name": "shy",
+    "File": "shy.exp3.json"
+   },
+   {
+    "Name": "happy",
+    "File": "happy.exp3.json"
+   },
+   {
+    "Name": "angry",
+    "File": "angry.exp3.json"
+   },
+   {
+    "Name": "star",
+    "File": "star.exp3.json"
+   },
+   {
+    "Name": "sit",
+    "File": "sit.exp3.json"
+   },
+   {
+    "Name": "sleepy",
+    "File": "sleepy.exp3.json"
+   }
+  ]
+ },
+ "Groups": [
+  {
+   "Target": "Parameter",
+   "Name": "EyeBlink",
+   "Ids": [
+    "ParamEyeLOpen",
+    "ParamEyeROpen"
+   ]
+  },
+  {
+   "Target": "Parameter",
+   "Name": "LipSync",
+   "Ids": [
+    "ParamMouthOpenY"
+   ]
+  }
+ ]
+}
