@@ -48,7 +48,7 @@
 
   function sleep() {
     if (state !== 'awake' || closed() || !cg()) return;
-    state = 'asleep'; window.__cgAsleep = true;
+    endPerch(); state = 'asleep'; window.__cgAsleep = true;
     frame = 0; sleepImg.src = FRAMES[0]; clearInterval(sleepAnim);
     sleepAnim = setInterval(() => { frame = (frame + 1) % FRAMES.length; sleepImg.src = FRAMES[frame]; }, 400);
     sleepImg.hidden = false; box.classList.add('asleep');
@@ -415,6 +415,12 @@
         const h = holds[id]; h.cur += (h.tgt - h.cur) * k;
         if (Math.abs(h.cur) > 0.02 || h.tgt !== 0) im.coreModel.setParameterValueById(id, id === 'ParamSit' ? Math.max(0, Math.min(1, h.cur)) : h.cur);
       }
+      if (perched) { /* sitting on a box edge: swing the whole body and head gently, like swinging legs */
+        const t = now / 1000;
+        im.coreModel.addParameterValueById('ParamBodyAngleZ', 5 * Math.sin(t * 2.2));
+        im.coreModel.addParameterValueById('ParamAngleZ', 4 * Math.sin(t * 2.2 + 0.8));
+        im.coreModel.addParameterValueById('ParamBodyAngleX', 3 * Math.sin(t * 1.1));
+      }
     });
   }
   /* every few seconds a tiny shake (Breeze motion): physics only reacts to motion, so this keeps hair, tail and cloak swinging.
@@ -425,7 +431,43 @@
   }
   (function loop() { setTimeout(() => { breeze(); loop(); }, 3000 + Math.random() * 3500); })();
   const hookPoll = setInterval(() => { if (cg()) { clearInterval(hookPoll); hook(); } }, 500);
-  function release() { holds.ParamSit.tgt = 0; holds.ParamBodyAngleY.tgt = 0; clearTimeout(holdT); }
+  /* perch: sit on the top edge of a page card (the Live2D panel rides up so her seat lands on the card's top edge) */
+  let perched = false, perchCard = null, perchT = 0;
+  function perchTrack() {
+    if (!perched || !perchCard) return;
+    const r = perchCard.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+    const cur = parseFloat(panel.dataset.lift || '0'), ground = pr.bottom + cur; /* ground line with no lift */
+    if (r.top < 70 || r.top > innerHeight - 90) { endPerch(); return; }
+    const lift = Math.max(0, ground - r.top - 4);
+    panel.dataset.lift = String(lift);
+    panel.style.transform = `translateY(${-lift}px)`;
+  }
+  function endPerch() {
+    if (!perched) return;
+    perched = false; perchCard = null; clearTimeout(perchT);
+    panel.style.transform = ''; delete panel.dataset.lift;
+    release();
+  }
+  window.addEventListener('scroll', perchTrack, { passive: true });
+  window.addEventListener('resize', perchTrack);
+  function perch() {
+    if (closed() || document.hidden) return false;
+    const pr = panel.getBoundingClientRect(), cx = pr.left + pr.width / 2, ground = pr.bottom;
+    const cards = [...document.querySelectorAll('.card')].filter((c) => {
+      const r = c.getBoundingClientRect();
+      return r.width > 120 && r.left < cx && r.right > cx && r.top > 90 && r.top < ground - 120;
+    });
+    if (!cards.length) return false;
+    perchCard = cards[Math.floor(Math.random() * cards.length)];
+    panel.style.transition = 'transform .7s cubic-bezier(.3,.8,.3,1)';
+    perched = true; panel.dataset.lift = '0';
+    holds.ParamSit.tgt = 1;
+    perchTrack();
+    setTimeout(() => { panel.style.transition = 'none'; }, 800);
+    perchT = setTimeout(() => { panel.style.transition = 'transform .7s ease-in'; endPerch(); setTimeout(() => { panel.style.transition = ''; }, 800); }, 30000);
+    return true;
+  }
+  function release() { holds.ParamSit.tgt = 0; holds.ParamBodyAngleY.tgt = 0; clearTimeout(holdT); if (perched) endPerch(); }
   function act(name) {
     if (!cg()) return;
     if (name === 'sleep') { sleep(); return; }
@@ -436,6 +478,7 @@
     const m = cg().model;
     if (name === 'sway') m.motion(Math.random() < 0.6 ? 'Sway' : 'Tilt');
     else if (name === 'walk') walk(true);
+    else if (name === 'perch') { if (!perch()) { holds.ParamSit.tgt = 1; holdT = setTimeout(release, 25000); } }
     else if (name === 'sit') { holds.ParamSit.tgt = 1; holdT = setTimeout(release, 25000); }
     else if (name === 'crouch') { holds.ParamBodyAngleY.tgt = -10; holdT = setTimeout(release, 7000); }
   }
@@ -446,7 +489,7 @@
     const idle = Date.now() - lastAct;
     if (idle < 45000 || Math.random() > 0.5) return;
     const r = Math.random();
-    act(r < 0.3 ? 'sway' : r < 0.55 ? 'sit' : r < 0.75 ? 'crouch' : r < 0.9 ? 'walk' : 'stand');
+    act(r < 0.25 ? 'sway' : r < 0.4 ? 'sit' : r < 0.6 ? 'perch' : r < 0.75 ? 'crouch' : r < 0.9 ? 'walk' : 'stand');
   }, 22000);
 
   function nextWalk() {
@@ -464,5 +507,5 @@
     if (document.hidden && state === 'walking') stopWalk();
     if (!document.hidden && state === 'asleep') dreamNow(); /* came back to the tab while she's dozing: a sleep-talk line */
   });
-  window.__cgExtras = { sleep, wake, walk, stopWalk, act, throwBall };
+  window.__cgExtras = { perch, endPerch, sleep, wake, walk, stopWalk, act, throwBall };
 })();

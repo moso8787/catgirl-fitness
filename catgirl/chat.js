@@ -48,7 +48,7 @@
     if (!window.__catgirl) return;
     clearInterval(poll); cg = window.__catgirl;
     const im = cg.model.internalModel;
-    im.motionManager.on('afterMotionUpdate', () => {
+    im.on('beforeModelUpdate', () => {
       if (!(typing || speaking)) return;
       const t = performance.now();
       let v;
