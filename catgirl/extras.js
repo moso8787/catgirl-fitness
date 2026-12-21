@@ -17,7 +17,8 @@
   const st = document.createElement('style');
   st.textContent =
     '#cgPanel{margin-bottom:14px}' +
-    '#cgBall{position:fixed;left:0;top:0;z-index:19;font-size:30px;line-height:1;pointer-events:none;will-change:transform;filter:drop-shadow(0 3px 2px rgba(0,0,0,.4))}' +
+    '#cgBall{position:fixed;left:0;top:0;z-index:22;font-size:30px;line-height:1;pointer-events:none;will-change:transform;filter:drop-shadow(0 3px 2px rgba(0,0,0,.4))}' +
+    '#cgBall::after{content:"";position:absolute;inset:-18px}' +
     '#cgYarn{min-height:36px;min-width:36px;padding:2px 8px;font-size:18px;border-radius:999px;background:rgba(16,26,44,.92)}' +
     '#cgZ{position:absolute;left:24%;bottom:98px;width:60px;height:60px;pointer-events:none;display:none}' +
     '#cg.asleep #cgZ{display:block}' +
@@ -135,7 +136,7 @@
     if (state === 'asleep') { wake(true); setTimeout(() => throwBall(tx), 700); return true; }
     if (state !== 'awake' || closed() || !cg() || document.hidden) return false;
     const pr = panel.getBoundingClientRect(), ground = pr.bottom;
-    tx = Math.max(40, Math.min(innerWidth - 70, tx));
+    tx = Math.max(170, Math.min(innerWidth - 90, tx));
     state = 'walking'; touch();
     box.classList.add('walking');
     const el = document.createElement('div'); el.id = 'cgBall'; el.textContent = '\u{1F9F6}';
@@ -173,7 +174,7 @@
         if (bh < 0) { bh = 0; bvy = bvy < -80 ? -bvy * 0.45 : 0; }
         const top = ground - 20;
         if (bh > top) { bh = top; bvy = -Math.abs(bvy) * 0.5; }
-        if (bx < 30) { bx = 30; bvx = Math.abs(bvx) * 0.7; } else if (bx > innerWidth - 30) { bx = innerWidth - 30; bvx = -Math.abs(bvx) * 0.7; }
+        if (bx < 170) { bx = 170; bvx = Math.abs(bvx) * 0.7; } else if (bx > innerWidth - 60) { bx = innerWidth - 60; bvx = -Math.abs(bvx) * 0.7; }
         rot += bvx * dt * 1.2;
       }
       if (phase === 'chase' && now > 40000) { phase = 'end'; endAt = 0; endStart = now; }
@@ -191,12 +192,12 @@
         const hx = x + W * (dir > 0 ? 0.88 : 0.12), dx = bx - hx;
         if (Math.abs(dx) > 25) { dir = dx > 0 ? 1 : -1; x += dir * Math.min(Math.abs(dx), 400 * dt); }
         if (!held && ((Math.abs(bvx) < 14 && bh === 0 && Math.abs(dx) < 40) || (endStart && now - endStart > 7000))) {
-          if (endStart && now - endStart > 7000 && !endAt) { bvx = 0; bh = 0; bx = Math.max(30, Math.min(innerWidth - 30, x + W / 2)); }
+          if (endStart && now - endStart > 7000 && !endAt) { bvx = 0; bh = 0; bx = Math.max(170, Math.min(innerWidth - 60, x + W / 2)); }
           if (!endAt) {
             endAt = now; clearInterval(wAnim); walkImg.src = RFRAMES[2];
             try { cg().setExp('happy', 4000); } catch (e) {}
             if (window.__cgSay) window.__cgSay(['抓到啦～毛線球是我的！', '嘿嘿，再丟一次嘛！', '呼…跑好累，可是好好玩！'][Math.floor(Math.random() * 3)], 'happy', true);
-          } else if (now - endAt > 1400 && !backMode) {
+          } else if (now - endAt > 5000 && !backMode) {
             backMode = true; phase = 'back';
             walkImg.style.height = ''; W = (walkImg.getBoundingClientRect().height || 256) * 433 / 433;
             setFrames(WFRAMES, 200);
