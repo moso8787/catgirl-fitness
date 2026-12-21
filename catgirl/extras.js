@@ -6,12 +6,15 @@
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const SLEEP_AFTER = 4 * 60000;
   const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/sleep/sleep_0${i}.webp`);
+  const WFRAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp`);
+  WFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
+  let wf = 0, wAnim = 0;
   let frame = 0, sleepAnim = 0;
   let state = 'awake', lastAct = Date.now(), walkRaf = 0, walkTimer = 0;
 
   const st = document.createElement('style');
   st.textContent =
-    '#cgSleep{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;max-height:100%;object-fit:contain;cursor:pointer}' +
+    '#cgSleep{position:absolute;left:25%;right:25%;bottom:0;width:50%;height:auto;max-height:100%;object-fit:contain;cursor:pointer}' +
     '#cgSleep[hidden]{display:none}' +
     '#cg.asleep #cgCanvas,#cg.walking #cgCanvas{visibility:hidden}' +
     (/[?&]debug\b/.test(location.search) ? '' : '#cgChips{display:none!important}') +
@@ -70,7 +73,7 @@
 
   function stopWalk() {
     cancelAnimationFrame(walkRaf); walkRaf = 0;
-    walkImg.hidden = true; box.classList.remove('walking');
+    clearInterval(wAnim); walkImg.hidden = true; box.classList.remove('walking');
     if (state === 'walking') state = 'awake';
   }
   function walk(force) {
@@ -79,10 +82,11 @@
     const pr = panel.getBoundingClientRect();
     const startX = pr.left, dist = Math.min(innerWidth - pr.width - 30, 420);
     if (dist < 80) return false;
-    if (!walkImg.src) walkImg.src = 'catgirl/walk.gif';
+    wf = 0; walkImg.src = WFRAMES[0]; clearInterval(wAnim);
+    wAnim = setInterval(() => { wf = (wf + 1) % WFRAMES.length; walkImg.src = WFRAMES[wf]; }, 140);
     state = 'walking';
     box.classList.add('walking');
-    const w = pr.width, SPEED = 75; /* px per second */
+    const w = pr.width, SPEED = 110; /* px per second */
     walkImg.hidden = false; walkImg.style.left = '0px';
     let x = startX, dir = -1, t0 = 0, last = 0;
     const flip = () => { walkImg.style.transform = `translateX(${x}px) scaleX(${dir < 0 ? -1 : 1})`; };
@@ -151,7 +155,7 @@
 
   function nextWalk() {
     clearTimeout(walkTimer);
-    walkTimer = setTimeout(() => { walk(); nextWalk(); }, 50000 + Math.random() * 70000);
+    walkTimer = setTimeout(() => { walk(); nextWalk(); }, 25000 + Math.random() * 45000);
   }
   nextWalk();
 
