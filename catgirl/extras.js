@@ -5,16 +5,20 @@
   if (!box || !panel) return;
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const SLEEP_AFTER = 4 * 60000;
-  const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/sleep/sleep_0${i}.webp?v=3`);
-  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp?v=3`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
+  const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/sleep/sleep_0${i}.webp?v=4`);
+  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp?v=4`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
   WFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
-  let wf = 0, wAnim = 0;
+  const RFRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/run/run_0${i}.webp?v=4`);
+  RFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
+  let wf = 0, wAnim = 0, ballEl = null;
   let frame = 0, sleepAnim = 0;
   let state = 'awake', lastAct = Date.now(), walkRaf = 0, walkTimer = 0;
 
   const st = document.createElement('style');
   st.textContent =
     '#cgPanel{margin-bottom:14px}' +
+    '#cgBall{position:fixed;left:0;top:0;z-index:19;font-size:30px;line-height:1;pointer-events:none;will-change:transform;filter:drop-shadow(0 3px 2px rgba(0,0,0,.4))}' +
+    '#cgYarn{min-height:36px;min-width:36px;padding:2px 8px;font-size:18px;border-radius:999px;background:rgba(16,26,44,.92)}' +
     '#cgZ{position:absolute;left:24%;bottom:98px;width:60px;height:60px;pointer-events:none;display:none}' +
     '#cg.asleep #cgZ{display:block}' +
     '#cgZ i{position:absolute;left:0;bottom:0;font:700 16px/1 system-ui,sans-serif;font-style:normal;color:#cfe6ff;text-shadow:0 0 6px rgba(120,180,255,.7);opacity:0;animation:cgz 3.3s ease-in-out infinite}' +
@@ -84,6 +88,8 @@
   function stopWalk() {
     cancelAnimationFrame(walkRaf); walkRaf = 0;
     clearInterval(wAnim); walkImg.hidden = true; box.classList.remove('walking');
+    walkImg.style.height = '';
+    if (ballEl) { ballEl.remove(); ballEl = null; }
     if (state === 'walking') state = 'awake';
   }
   function walk(force) {
@@ -117,6 +123,113 @@
     return true;
   }
   walkImg.addEventListener('click', () => { stopWalk(); try { cg().setExp('happy', 4000); } catch (e) {} });
+
+
+  /* yarn-ball game: she dashes after a thrown ball on all fours, bats it away a few times, then walks back and sits or naps */
+  function setFrames(list, ms) {
+    clearInterval(wAnim); wf = 0; walkImg.src = list[0];
+    wAnim = setInterval(() => { wf = (wf + 1) % list.length; walkImg.src = list[wf]; }, ms);
+  }
+  function throwBall(tx) {
+    if (calm) return false;
+    if (state === 'asleep') { wake(true); setTimeout(() => throwBall(tx), 700); return true; }
+    if (state !== 'awake' || closed() || !cg() || document.hidden) return false;
+    const pr = panel.getBoundingClientRect(), ground = pr.bottom;
+    tx = Math.max(40, Math.min(innerWidth - 70, tx));
+    state = 'walking'; touch();
+    box.classList.add('walking');
+    const el = document.createElement('div'); el.id = 'cgBall'; el.textContent = '\u{1F9F6}';
+    document.body.appendChild(el); ballEl = el;
+    walkImg.style.height = 'min(205px,28vh)';
+    walkImg.style.bottom = Math.max(0, innerHeight - ground - 3) + 'px';
+    walkImg.hidden = false; walkImg.style.left = '0px';
+    setFrames(RFRAMES, 85);
+    const startX = pr.left + pr.width / 2;
+    let W = (walkImg.getBoundingClientRect().height || 205) * 517 / 383;
+    let x = startX - W / 2, dir = tx < startX ? -1 : 1;
+    const THROW = 650, sx = startX, sh = pr.height * 0.45;
+    let bx = sx, bh = sh, bvx = 0, bvy = 0, rot = 0;
+    let t0 = 0, last = 0, bats = 0, lastBat = 0, phase = 'throw', endAt = 0, backMode = false;
+    const BATS_MAX = 3 + Math.floor(Math.random() * 3);
+    const draw = () => {
+      walkImg.style.transform = `translateX(${x}px) scaleX(${dir < 0 ? -1 : 1})`;
+      if (ballEl) ballEl.style.transform = `translate(${bx - 15}px,${ground - 32 - bh}px) rotate(${rot}deg)`;
+    };
+    draw();
+    const step = (t) => {
+      if (state !== 'walking') return;
+      if (!t0) t0 = last = t;
+      const dt = Math.min(0.05, (t - last) / 1000); last = t;
+      const now = t - t0;
+      if (phase === 'throw') {
+        const k = Math.min(1, now / THROW);
+        bx = sx + (tx - sx) * k; bh = sh * (1 - k) + 150 * 4 * k * (1 - k); rot = k * 720;
+        if (k >= 1) { phase = 'chase'; bh = 0; bvx = 0; bvy = 0; }
+      }
+      if (phase === 'chase' || phase === 'end') {
+        bx += bvx * dt; bvx *= Math.pow(0.3, dt); bh += bvy * dt; bvy -= 1100 * dt;
+        if (bh < 0) { bh = 0; bvy = bvy < -80 ? -bvy * 0.3 : 0; }
+        if (bx < 30) { bx = 30; bvx = Math.abs(bvx) * 0.6; } else if (bx > innerWidth - 30) { bx = innerWidth - 30; bvx = -Math.abs(bvx) * 0.6; }
+        rot += bvx * dt * 1.2;
+      }
+      if (phase === 'throw' || phase === 'chase') {
+        const hx = x + W * (dir > 0 ? 0.88 : 0.12), dx = bx - hx;
+        if (Math.abs(dx) > 25) dir = dx > 0 ? 1 : -1;
+        const mv = Math.min(Math.abs(dx), 400 * dt);
+        if (Math.abs(dx) > 18) x += (dx > 0 ? 1 : -1) * mv;
+        if (phase === 'chase' && Math.abs(dx) < 34 && bh < 25 && now - lastBat > 450) {
+          bats++; lastBat = now;
+          bvx = dir * (300 + Math.random() * 280); bvy = 280; rot += dir * 40;
+          if (bats >= BATS_MAX) { phase = 'end'; endAt = 0; }
+        }
+      } else if (phase === 'end') {
+        const hx = x + W * (dir > 0 ? 0.88 : 0.12), dx = bx - hx;
+        if (Math.abs(dx) > 25) { dir = dx > 0 ? 1 : -1; x += dir * Math.min(Math.abs(dx), 400 * dt); }
+        if (Math.abs(bvx) < 14 && bh === 0 && Math.abs(dx) < 40) {
+          if (!endAt) {
+            endAt = now; clearInterval(wAnim); walkImg.src = RFRAMES[2];
+            try { cg().setExp('happy', 4000); } catch (e) {}
+            if (window.__cgSay) window.__cgSay(['抓到啦～毛線球是我的！', '嘿嘿，再丟一次嘛！', '呼…跑好累，可是好好玩！'][Math.floor(Math.random() * 3)], 'happy', true);
+          } else if (now - endAt > 1400 && !backMode) {
+            backMode = true; phase = 'back';
+            walkImg.style.height = ''; W = (walkImg.getBoundingClientRect().height || 256) * 433 / 433;
+            setFrames(WFRAMES, 200);
+            const im = new Image(); im.onload = () => { W = (walkImg.getBoundingClientRect().height || 256) * im.naturalWidth / im.naturalHeight; };
+            im.src = WFRAMES[0];
+            walkImg.style.bottom = Math.max(0, innerHeight - ground - 3) + 'px';
+            if (ballEl) { ballEl.style.transition = 'opacity .6s'; ballEl.style.opacity = '0'; }
+          }
+        }
+      } else if (phase === 'back') {
+        const target = startX - W / 2, dx = target - x;
+        dir = dx > 0 ? 1 : -1;
+        x += dir * Math.min(Math.abs(dx), 158 * dt);
+        if (Math.abs(dx) < 4) {
+          stopWalk();
+          setTimeout(() => { if (state === 'awake') { if (Math.random() < 0.45) sleep(); else act('sit'); } }, 600);
+          return;
+        }
+      }
+      draw();
+      walkRaf = requestAnimationFrame(step);
+    };
+    walkRaf = requestAnimationFrame(step);
+    return true;
+  }
+  /* 🧶 button next to the cat toggle, or double-click anywhere on the page */
+  const yarnBtn = document.createElement('button');
+  yarnBtn.id = 'cgYarn'; yarnBtn.type = 'button'; yarnBtn.textContent = '\u{1F9F6}'; yarnBtn.title = '丟毛線球給貓娘'; yarnBtn.setAttribute('aria-label', '丟毛線球給貓娘');
+  const tg = document.getElementById('cgToggle');
+  if (tg && tg.parentNode) tg.parentNode.insertBefore(yarnBtn, tg); else box.appendChild(yarnBtn);
+  yarnBtn.addEventListener('click', () => {
+    const pr = panel.getBoundingClientRect();
+    const hi = Math.max(120, pr.left - 120), lo = Math.min(hi - 60, Math.max(60, innerWidth * 0.25));
+    throwBall(lo + Math.random() * (hi - lo));
+  });
+  document.addEventListener('dblclick', (e) => {
+    if (e.target.closest && e.target.closest('input,textarea,select,button,a,label,#cg,#cgWalk')) return;
+    throwBall(e.clientX);
+  });
 
   /* eased "hold" parameters: sit (ParamSit 0..1) and crouch (ParamBodyAngleY toward -10) */
   const holds = { ParamSit: { cur: 0, tgt: 0 }, ParamBodyAngleY: { cur: 0, tgt: 0 } };
@@ -177,5 +290,5 @@
   setInterval(() => { if (state === 'awake' && Date.now() - lastAct > SLEEP_AFTER) sleep(); }, 10000);
   setTimeout(() => { FRAMES.forEach((f) => { const i = new Image(); i.src = f; }); }, 15000);
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'walking') stopWalk(); });
-  window.__cgExtras = { sleep, wake, walk, stopWalk, act };
+  window.__cgExtras = { sleep, wake, walk, stopWalk, act, throwBall };
 })();
