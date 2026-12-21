@@ -86,16 +86,31 @@
   }
   window.__cgBriefing = briefing;
 
-  function say(text, emo, silent) {
-    clearTimeout(fadeT); clearInterval(typeT);
-    bub.hidden = false; bub.textContent = '';
-    if (cg && EMO.includes(emo)) cg.setExp(emo, 6000);
+  let sayId = 0;
+  function typeOut(text, per) {
+    clearInterval(typeT); bub.textContent = '';
     let i = 0; typing = true;
     typeT = setInterval(() => {
       i++; bub.textContent = text.slice(0, i);
       if (i >= text.length) { clearInterval(typeT); typing = false; fadeT = setTimeout(() => { bub.hidden = true; }, 20000); }
-    }, 75);
+    }, per);
+  }
+  function say(text, emo, silent) {
+    clearTimeout(fadeT); clearInterval(typeT);
+    const my = ++sayId;
+    bub.hidden = false; bub.textContent = '';
+    if (cg && EMO.includes(emo)) cg.setExp(emo, 6000);
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; speaking = false; }
+    if (voice && !silent && tok()) {
+      /* fetch the voice first, then show the text and play together so subtitle and voice stay in sync */
+      typing = false; bub.textContent = '…';
+      speak(text, emo).then((ms) => {
+        if (my !== sayId) return;
+        typeOut(text, ms ? Math.max(40, Math.min(170, (ms * 0.92) / Math.max(1, text.length))) : 75);
+      });
+      return;
+    }
+    typeOut(text, 75);
     if (voice && !silent) speak(text, emo);
   }
   window.__cgSay = (t, e, sl) => say(t, e, sl);
@@ -110,10 +125,10 @@
         a.onplay = () => { speaking = true; };
         a.onended = a.onerror = () => { speaking = false; URL.revokeObjectURL(url); };
         await a.play();
-        return;
+        return isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 : 0;
       }
-    } catch (e) { speaking = false; }
-    if (!('speechSynthesis' in window) || tok()) return;
+    } catch (e) { speaking = false; return 0; }
+    if (!('speechSynthesis' in window) || tok()) return 0;
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'zh-TW'; u.pitch = 1.5; u.rate = 1.05; u.volume = vol;
