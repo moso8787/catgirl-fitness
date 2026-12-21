@@ -6,7 +6,7 @@
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const SLEEP_AFTER = 4 * 60000;
   const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/sleep/sleep_0${i}.webp`);
-  const WFRAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp`);
+  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
   WFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
   let wf = 0, wAnim = 0;
   let frame = 0, sleepAnim = 0;
@@ -15,6 +15,12 @@
   const st = document.createElement('style');
   st.textContent =
     '#cgPanel{margin-bottom:14px}' +
+    '#cgZ{position:absolute;left:24%;bottom:98px;width:60px;height:60px;pointer-events:none;display:none}' +
+    '#cg.asleep #cgZ{display:block}' +
+    '#cgZ i{position:absolute;left:0;bottom:0;font:700 16px/1 system-ui,sans-serif;font-style:normal;color:#cfe6ff;text-shadow:0 0 6px rgba(120,180,255,.7);opacity:0;animation:cgz 3.3s ease-in-out infinite}' +
+    '#cgZ i:nth-child(2){animation-delay:1.1s;font-size:20px}#cgZ i:nth-child(3){animation-delay:2.2s;font-size:25px}' +
+    '@keyframes cgz{0%{transform:translate(0,0) scale(.6) rotate(-8deg);opacity:0}20%{opacity:.95}100%{transform:translate(26px,-46px) scale(1.25) rotate(10deg);opacity:0}}' +
+    '@media(prefers-reduced-motion:reduce){#cgZ i{animation:none;opacity:.8}#cgZ i:nth-child(2){left:12px;bottom:14px}#cgZ i:nth-child(3){left:26px;bottom:28px}}' +
     '#cgSleep{position:absolute;left:25%;right:25%;bottom:0;width:50%;height:auto;max-height:100%;object-fit:contain;cursor:pointer}' +
     '#cgSleep[hidden]{display:none}' +
     '#cg.asleep #cgCanvas,#cg.walking #cgCanvas{visibility:hidden}' +
@@ -25,6 +31,9 @@
   const sleepImg = document.createElement('img');
   sleepImg.id = 'cgSleep'; sleepImg.alt = '貓娘睡著了，點她叫醒'; sleepImg.hidden = true; sleepImg.draggable = false;
   panel.appendChild(sleepImg);
+  const zz = document.createElement('div');
+  zz.id = 'cgZ'; zz.setAttribute('aria-hidden', 'true'); zz.innerHTML = '<i>z</i><i>Z</i><i>Z</i>';
+  panel.appendChild(zz);
   const walkImg = document.createElement('img');
   walkImg.id = 'cgWalk'; walkImg.alt = '貓娘在走路'; walkImg.hidden = true; walkImg.draggable = false;
   document.body.appendChild(walkImg);
@@ -81,13 +90,13 @@
     if (calm || state !== 'awake' || closed() || !cg() || document.hidden) return false;
     if ((!force && Date.now() - lastAct < 8000) || document.activeElement === document.getElementById('cgIn')) return false;
     const pr = panel.getBoundingClientRect();
-    const startX = pr.left, dist = Math.min(innerWidth - pr.width - 30, 420);
+    const startX = pr.left, dist = Math.min(innerWidth - pr.width - 30, 560);
     if (dist < 80) return false;
     wf = 0; walkImg.src = WFRAMES[0]; clearInterval(wAnim);
-    wAnim = setInterval(() => { wf = (wf + 1) % WFRAMES.length; walkImg.src = WFRAMES[wf]; }, 140);
+    wAnim = setInterval(() => { wf = (wf + 1) % WFRAMES.length; walkImg.src = WFRAMES[wf]; }, 200);
     state = 'walking';
     box.classList.add('walking');
-    const w = pr.width, SPEED = 110; /* px per second */
+    const w = pr.width, SPEED = 175; /* px per second */
     /* feet on the same ground line as the Live2D figure: the bottom edge of the panel */
     walkImg.style.bottom = Math.max(0, innerHeight - pr.bottom - 4) + 'px';
     walkImg.hidden = false; walkImg.style.left = '0px';
