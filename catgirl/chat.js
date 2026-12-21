@@ -33,7 +33,7 @@
     setTimeout(() => { if (tok() || sample) ask('greet'); }, 6000);
   }, 400);
 
-  function say(text, emo) {
+  function say(text, emo, silent) {
     clearTimeout(fadeT); clearInterval(typeT);
     bub.hidden = false; bub.textContent = '';
     if (cg && EMO.includes(emo)) cg.setExp(emo, 6000);
@@ -43,8 +43,9 @@
       if (i >= text.length) { clearInterval(typeT); typing = false; fadeT = setTimeout(() => { bub.hidden = true; }, 20000); }
     }, 75);
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; speaking = false; }
-    if (voice) speak(text, emo);
+    if (voice && !silent) speak(text, emo);
   }
+  window.__cgSay = (t, e, sl) => say(t, e, sl);
   async function speak(text, emo) {
     try {
       if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -105,6 +106,7 @@
       if (!t) throw { code: 'bad' };
       hist.push({ r: 'a', t });
       say(t.slice(0, 120), v.emotion);
+      if (window.__cgAct && v.action) window.__cgAct(v.action);
     } catch (err) {
       say(err && err.code === 'bad_token' ? '大腦密碼不對喵，到左下角「⚙ AI 設定」再貼一次。' : err && err.code === 'rate_limited' ? '我有點累了喵，等一下再聊。' : err && err.code === 'not_granted' ? '還沒設定金鑰喵，按左下角「⚙ AI 設定」貼上金鑰。' : '剛剛沒聽清楚喵，再說一次好嗎？', 'shy');
     }
