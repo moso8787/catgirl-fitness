@@ -139,7 +139,9 @@
     state = 'walking'; touch();
     box.classList.add('walking');
     const el = document.createElement('div'); el.id = 'cgBall'; el.textContent = '\u{1F9F6}';
+    el.style.pointerEvents = 'auto'; el.style.cursor = 'grab'; el.style.touchAction = 'none'; el.style.userSelect = 'none';
     document.body.appendChild(el); ballEl = el;
+    let held = false, hist = [], endStart = 0;
     walkImg.style.height = 'min(185px,25vh)';
     walkImg.style.bottom = Math.max(0, innerHeight - ground - 3) + 'px';
     walkImg.hidden = false; walkImg.style.left = '0px';
@@ -166,13 +168,16 @@
         bx = sx + (tx - sx) * k; bh = sh * (1 - k) + 150 * 4 * k * (1 - k); rot = k * 720;
         if (k >= 1) { phase = 'chase'; bh = 0; bvx = 0; bvy = 0; }
       }
-      if (phase === 'chase' || phase === 'end') {
-        bx += bvx * dt; bvx *= Math.pow(0.3, dt); bh += bvy * dt; bvy -= 1100 * dt;
-        if (bh < 0) { bh = 0; bvy = bvy < -80 ? -bvy * 0.3 : 0; }
-        if (bx < 30) { bx = 30; bvx = Math.abs(bvx) * 0.6; } else if (bx > innerWidth - 30) { bx = innerWidth - 30; bvx = -Math.abs(bvx) * 0.6; }
+      if ((phase === 'chase' || phase === 'end') && !held) {
+        bx += bvx * dt; bvx *= Math.pow(bh > 0 ? 0.8 : 0.3, dt); bh += bvy * dt; bvy -= 1100 * dt;
+        if (bh < 0) { bh = 0; bvy = bvy < -80 ? -bvy * 0.45 : 0; }
+        const top = ground - 20;
+        if (bh > top) { bh = top; bvy = -Math.abs(bvy) * 0.5; }
+        if (bx < 30) { bx = 30; bvx = Math.abs(bvx) * 0.7; } else if (bx > innerWidth - 30) { bx = innerWidth - 30; bvx = -Math.abs(bvx) * 0.7; }
         rot += bvx * dt * 1.2;
       }
-      if (phase === 'throw' || phase === 'chase') {
+      if (phase === 'chase' && now > 40000) { phase = 'end'; endAt = 0; endStart = now; }
+      if (phase === 'throw' || phase === 'chase' || (phase === 'end' && held)) {
         const hx = x + W * (dir > 0 ? 0.88 : 0.12), dx = bx - hx;
         if (Math.abs(dx) > 25) dir = dx > 0 ? 1 : -1;
         const mv = Math.min(Math.abs(dx), 400 * dt);
@@ -180,12 +185,13 @@
         if (phase === 'chase' && Math.abs(dx) < 34 && bh < 25 && now - lastBat > 450) {
           bats++; lastBat = now;
           bvx = dir * (300 + Math.random() * 280); bvy = 280; rot += dir * 40;
-          if (bats >= BATS_MAX) { phase = 'end'; endAt = 0; }
+          if (bats >= BATS_MAX) { phase = 'end'; endAt = 0; endStart = now; }
         }
       } else if (phase === 'end') {
         const hx = x + W * (dir > 0 ? 0.88 : 0.12), dx = bx - hx;
         if (Math.abs(dx) > 25) { dir = dx > 0 ? 1 : -1; x += dir * Math.min(Math.abs(dx), 400 * dt); }
-        if (Math.abs(bvx) < 14 && bh === 0 && Math.abs(dx) < 40) {
+        if (!held && ((Math.abs(bvx) < 14 && bh === 0 && Math.abs(dx) < 40) || (endStart && now - endStart > 7000))) {
+          if (endStart && now - endStart > 7000 && !endAt) { bvx = 0; bh = 0; bx = Math.max(30, Math.min(innerWidth - 30, x + W / 2)); }
           if (!endAt) {
             endAt = now; clearInterval(wAnim); walkImg.src = RFRAMES[2];
             try { cg().setExp('happy', 4000); } catch (e) {}
@@ -213,6 +219,37 @@
       draw();
       walkRaf = requestAnimationFrame(step);
     };
+    el.addEventListener('pointerdown', (e) => {
+      if (phase === 'back' || phase === 'throw') return;
+      e.preventDefault(); e.stopPropagation();
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      held = true; hist = [];
+      if (phase === 'end' || endAt) { // pick up again: resume the game
+        phase = 'chase'; endAt = 0; endStart = 0; backMode = false; bats = 0;
+        setFrames(RFRAMES, 85);
+      }
+      el.style.cursor = 'grabbing';
+      const move = (ev) => {
+        const t = performance.now();
+        bx = Math.max(15, Math.min(innerWidth - 15, ev.clientX));
+        bh = Math.max(0, Math.min(ground - 20, ground - 16 - ev.clientY));
+        hist.push([t, ev.clientX, ev.clientY]); while (hist.length && t - hist[0][0] > 100) hist.shift();
+        bvx = 0; bvy = 0;
+      };
+      move(e);
+      const up = () => {
+        el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+        held = false; el.style.cursor = 'grab';
+        if (hist.length >= 2) {
+          const a = hist[0], b = hist[hist.length - 1], dtm = Math.max(16, b[0] - a[0]);
+          const cl = (v) => Math.max(-2600, Math.min(2600, v));
+          bvx = cl((b[1] - a[1]) / dtm * 1000 * 1.4); bvy = cl(-(b[2] - a[2]) / dtm * 1000 * 1.4);
+        }
+        lastBat = now0();
+      };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+    const now0 = () => (t0 ? last - t0 : 0);
     walkRaf = requestAnimationFrame(step);
     return true;
   }
