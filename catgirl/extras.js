@@ -14,6 +14,7 @@
 
   const st = document.createElement('style');
   st.textContent =
+    '#cgPanel{margin-bottom:14px}' +
     '#cgSleep{position:absolute;left:25%;right:25%;bottom:0;width:50%;height:auto;max-height:100%;object-fit:contain;cursor:pointer}' +
     '#cgSleep[hidden]{display:none}' +
     '#cg.asleep #cgCanvas,#cg.walking #cgCanvas{visibility:hidden}' +
@@ -87,6 +88,8 @@
     state = 'walking';
     box.classList.add('walking');
     const w = pr.width, SPEED = 110; /* px per second */
+    /* feet on the same ground line as the Live2D figure: the bottom edge of the panel */
+    walkImg.style.bottom = Math.max(0, innerHeight - pr.bottom - 4) + 'px';
     walkImg.hidden = false; walkImg.style.left = '0px';
     let x = startX, dir = -1, t0 = 0, last = 0;
     const flip = () => { walkImg.style.transform = `translateX(${x}px) scaleX(${dir < 0 ? -1 : 1})`; };
