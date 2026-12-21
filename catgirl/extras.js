@@ -415,12 +415,6 @@
         const h = holds[id]; h.cur += (h.tgt - h.cur) * k;
         if (Math.abs(h.cur) > 0.02 || h.tgt !== 0) im.coreModel.setParameterValueById(id, id === 'ParamSit' ? Math.max(0, Math.min(1, h.cur)) : h.cur);
       }
-      if (perched) { /* sitting on a box edge: swing the whole body and head gently, like swinging legs */
-        const t = now / 1000;
-        im.coreModel.addParameterValueById('ParamBodyAngleZ', 5 * Math.sin(t * 2.2));
-        im.coreModel.addParameterValueById('ParamAngleZ', 4 * Math.sin(t * 2.2 + 0.8));
-        im.coreModel.addParameterValueById('ParamBodyAngleX', 3 * Math.sin(t * 1.1));
-      }
     });
   }
   /* every few seconds a tiny shake (Breeze motion): physics only reacts to motion, so this keeps hair, tail and cloak swinging.
@@ -431,40 +425,63 @@
   }
   (function loop() { setTimeout(() => { breeze(); loop(); }, 3000 + Math.random() * 3500); })();
   const hookPoll = setInterval(() => { if (cg()) { clearInterval(hookPoll); hook(); } }, 500);
-  /* perch: sit on the top edge of a page card (the Live2D panel rides up so her seat lands on the card's top edge) */
-  let perched = false, perchCard = null, perchT = 0;
+  /* perch: she sits on the top edge of a page card with her lower legs hanging down in front and swinging (sprite layers from the GPT art) */
+  const PM = { w: 376, h: 560, seat: 355.8, pivL: [169.9, 366.1], pivR: [227.7, 366.1] };
+  let perched = false, perchCard = null, perchT = 0, perchRaf = 0, pK = 1;
+  const pw = document.createElement('div');
+  pw.id = 'cgPerch'; pw.hidden = true; pw.setAttribute('aria-label', '貓娘坐在方框邊緣，點她下來');
+  const pImgs = {};
+  ['base', 'legL', 'legR'].forEach((n) => {
+    const im = new Image(); im.src = `catgirl/perch/${n}.webp?v=1`; im.draggable = false; im.alt = '';
+    im.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none';
+    pw.appendChild(im); pImgs[n] = im;
+  });
+  document.body.appendChild(pw);
+  const st2 = document.createElement('style');
+  st2.textContent = '#cgPerch{position:fixed;z-index:21;cursor:pointer;opacity:0;transition:opacity .4s}#cgPerch.on{opacity:1}#cgPerch[hidden]{display:none}#cg.perching #cgCanvas{visibility:hidden}';
+  document.head.appendChild(st2);
+  pw.addEventListener('click', () => { lastAct = Date.now(); endPerch(); });
   function perchTrack() {
     if (!perched || !perchCard) return;
-    const r = perchCard.getBoundingClientRect(), pr = panel.getBoundingClientRect();
-    const cur = parseFloat(panel.dataset.lift || '0'), ground = pr.bottom + cur; /* ground line with no lift */
-    if (r.top < 70 || r.top > innerHeight - 90) { endPerch(); return; }
-    const lift = Math.max(0, ground - r.top - 4);
-    panel.dataset.lift = String(lift);
-    panel.style.transform = `translateY(${-lift}px)`;
+    const r = perchCard.getBoundingClientRect();
+    if (r.top < 70 || r.top > innerHeight - 70) { endPerch(); return; }
+    pw.style.top = (r.top - PM.seat * pK) + 'px';
+  }
+  function perchLoop() {
+    if (!perched) return;
+    const t = performance.now() / 1000, A = 11;
+    const L = A * Math.sin(t * 2.4), R = A * Math.sin(t * 2.4 + 3.14159);
+    pImgs.legL.style.transform = `rotate(${L}deg)`; pImgs.legR.style.transform = `rotate(${R}deg)`;
+    perchRaf = requestAnimationFrame(perchLoop);
   }
   function endPerch() {
     if (!perched) return;
-    perched = false; perchCard = null; clearTimeout(perchT);
-    panel.style.transform = ''; delete panel.dataset.lift;
-    release();
+    perched = false; perchCard = null; clearTimeout(perchT); cancelAnimationFrame(perchRaf);
+    pw.classList.remove('on'); box.classList.remove('perching');
+    setTimeout(() => { if (!perched) pw.hidden = true; }, 450);
   }
   window.addEventListener('scroll', perchTrack, { passive: true });
   window.addEventListener('resize', perchTrack);
   function perch() {
     if (closed() || document.hidden) return false;
     const pr = panel.getBoundingClientRect(), cx = pr.left + pr.width / 2, ground = pr.bottom;
+    const H = Math.min(280, innerHeight * 0.38); pK = H / PM.h;
     const cards = [...document.querySelectorAll('.card')].filter((c) => {
       const r = c.getBoundingClientRect();
-      return r.width > 120 && r.left < cx && r.right > cx && r.top > 90 && r.top < ground - 120;
+      return r.width > 200 && r.top > 120 && r.top < ground - 90;
     });
     if (!cards.length) return false;
     perchCard = cards[Math.floor(Math.random() * cards.length)];
-    panel.style.transition = 'transform .7s cubic-bezier(.3,.8,.3,1)';
-    perched = true; panel.dataset.lift = '0';
-    holds.ParamSit.tgt = 1;
-    perchTrack();
-    setTimeout(() => { panel.style.transition = 'none'; }, 800);
-    perchT = setTimeout(() => { panel.style.transition = 'transform .7s ease-in'; endPerch(); setTimeout(() => { panel.style.transition = ''; }, 800); }, 30000);
+    pw.style.width = PM.w * pK + 'px'; pw.style.height = H + 'px';
+    const cr = perchCard.getBoundingClientRect(), pwid = PM.w * pK;
+    const wantX = Math.min(cx - pwid / 2, cr.right - pwid - 24); /* near her corner, but fully on the card's top edge */
+    pw.style.left = Math.max(cr.left + 12, Math.min(innerWidth - pwid - 4, wantX)) + 'px';
+    ['legL', 'legR'].forEach((n) => { const pv = n === 'legL' ? PM.pivL : PM.pivR; pImgs[n].style.transformOrigin = `${pv[0] * pK}px ${pv[1] * pK}px`; });
+    perched = true; pw.hidden = false; perchTrack();
+    box.classList.add('perching');
+    requestAnimationFrame(() => pw.classList.add('on'));
+    cancelAnimationFrame(perchRaf); perchLoop();
+    perchT = setTimeout(endPerch, 40000);
     return true;
   }
   function release() { holds.ParamSit.tgt = 0; holds.ParamBodyAngleY.tgt = 0; clearTimeout(holdT); if (perched) endPerch(); }
