@@ -49,7 +49,7 @@
 
   /* ---------- AI ---------- */
   const cfg = () => Object.assign({ provider: 'gemini', key: '', model: '' }, rd(AIK, {}));
-  const DEF = { gemini: 'gemini-2.5-flash', deepseek: 'deepseek-chat' };
+  const DEF = { gemini: 'gemini-3.5-flash-lite', deepseek: 'deepseek-chat' };
   const mkErr = (code, text) => { const e = { code }; if (text) e.text = text; return e; };
 
   async function sse(res, onChunk) {
@@ -127,10 +127,10 @@
     const b = document.createElement('button'); b.id = 'cgSetBtn'; b.textContent = '⚙ AI 設定／備份';
     const d = document.createElement('div'); d.id = 'cgSet'; d.hidden = true;
     d.innerHTML = '<div class="box" role="dialog" aria-label="AI 設定與備份"><h2>AI 設定</h2>' +
-      '<p>金鑰只會存在這台瀏覽器裡，不會上傳到網站或 GitHub。換手機或電腦要再貼一次。</p>' +
+      '<h2>貓娘大腦（建議）</h2><p>貼上貓娘大腦密碼後，聊天、記憶和聲音都走貓娘大腦（金鑰在雲端，不在這裡）。</p><label for="brT">貓娘大腦密碼</label><input id="brT" type="password" autocomplete="off" placeholder="貼上大腦密碼"><div class="row"><button id="brSave">儲存大腦密碼</button> <span class="msg" id="brMsg" role="status"></span></div><h2 style="margin-top:20px">自備金鑰（沒有大腦時用）</h2><p>金鑰只會存在這台瀏覽器裡，不會上傳到網站或 GitHub。換手機或電腦要再貼一次。</p>' +
       '<label for="aiP">用哪一家</label><select id="aiP"><option value="gemini">Google Gemini（有免費額度）</option><option value="deepseek">DeepSeek</option></select>' +
       '<label for="aiK">API 金鑰</label><input id="aiK" type="password" autocomplete="off" placeholder="貼上你的金鑰">' +
-      '<label for="aiM">模型（不確定就留空）</label><input id="aiM" type="text" placeholder="gemini-2.5-flash / deepseek-chat">' +
+      '<label for="aiM">模型（不確定就留空）</label><input id="aiM" type="text" placeholder="gemini-3.5-flash-lite / deepseek-chat">' +
       '<div class="row"><button class="pri" id="aiSave">儲存</button><button id="aiClear">清除金鑰</button> <span class="msg" id="aiMsg" role="status"></span></div>' +
       '<h2 style="margin-top:20px">備份紀錄</h2><p>紀錄只存在這個瀏覽器。要換裝置或怕被清掉，就匯出備份。</p>' +
       '<div class="row"><button id="bkOut">匯出備份檔</button><button id="bkIn">匯入備份檔</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>' +
@@ -139,7 +139,8 @@
     document.body.append(b, d);
     const $ = (id) => document.getElementById(id);
     const paint = () => { const c = cfg(); $('aiP').value = c.provider; $('aiK').value = c.key; $('aiM').value = c.model; };
-    b.addEventListener('click', () => { paint(); d.hidden = false; $('aiK').focus(); });
+    $('brSave').addEventListener('click', () => { try { localStorage.setItem('cg-brain-token', $('brT').value.trim()); $('brMsg').textContent = '已儲存'; } catch (e) { $('brMsg').textContent = '存不了'; } });
+    b.addEventListener('click', () => { try { $('brT').value = localStorage.getItem('cg-brain-token') || ''; } catch (e) {} paint(); d.hidden = false; $('aiK').focus(); });
     $('aiClose').addEventListener('click', () => { d.hidden = true; });
     d.addEventListener('click', (e) => { if (e.target === d) d.hidden = true; });
     $('aiSave').addEventListener('click', () => { wr(AIK, { provider: $('aiP').value, key: $('aiK').value.trim(), model: $('aiM').value.trim() }); $('aiMsg').textContent = '已儲存'; });
