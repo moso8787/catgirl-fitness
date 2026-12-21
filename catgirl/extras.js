@@ -4,7 +4,7 @@
   const box = document.getElementById('cg'), panel = document.getElementById('cgPanel');
   if (!box || !panel) return;
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const SLEEP_AFTER = 4 * 60000;
+  const SLEEP_AFTER = 3 * 60000;
   const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/sleep/sleep_0${i}.webp?v=4`);
   const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp?v=6`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
   WFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
@@ -324,7 +324,7 @@
   function startGesture(kind) {
     g.kind = kind; g.active = true; g.t1 = performance.now();
     const c = cg();
-    if (kind === 'pat') { try { c.setExp('happy', 4000); } catch (e) {} say2('pat', ['嘿嘿～好舒服…', '再摸一下嘛～', '喵～主人的手暖暖的。'], 'happy'); }
+    if (kind === 'pat') { try { c.setExp('happy', 4000); } catch (e) {} say2('pat', ['嘿嘿～好舒服…', '再摸一下嘛～', '喵～老大的手暖暖的。'], 'happy'); }
     if (kind === 'tickle') { try { c.setExp('happy', 3000); } catch (e) {} say2('tickle', ['哈哈哈～癢癢啦！住手！', '噗哈哈～不要搔我腰啦！', '咿～好癢～哈哈哈！'], 'happy'); }
   }
   function tickGesture(now) {
@@ -355,7 +355,7 @@
         if (!g.shyT) g.shyT = now;
         if (now - g.shyT > 300 && !g.shy) {
           g.shy = true; try { cg().setExp('shy', 3000); } catch (e) {}
-          say2('pull', ['呀！不要拉我的衣服啦～', '嗚…袖子要皺掉了…', '主人好壞～人家會害羞的！'], 'shy');
+          say2('pull', ['呀！不要拉我的衣服啦～', '嗚…袖子要皺掉了…', '老大好壞～人家會害羞的！'], 'shy');
         }
         if (g.shy) fxSet('ParamCheek', 1, 6);
       }
@@ -504,10 +504,10 @@
   setInterval(() => {
     if (state !== 'awake' || closed() || !cg() || document.hidden || calm) return;
     const idle = Date.now() - lastAct;
-    if (idle < 45000 || Math.random() > 0.5) return;
+    if (idle < 30000 || Math.random() > 0.6) return;
     const r = Math.random();
     act(r < 0.25 ? 'sway' : r < 0.4 ? 'sit' : r < 0.6 ? 'perch' : r < 0.75 ? 'crouch' : r < 0.9 ? 'walk' : 'stand');
-  }, 22000);
+  }, 12000);
 
   function nextWalk() {
     clearTimeout(walkTimer);

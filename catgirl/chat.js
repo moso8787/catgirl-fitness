@@ -147,26 +147,31 @@
     const lines = rows.filter((r) => r.date >= since).slice(0, 12).map((r) => `${r.date} ${r.type} ${r.min || ''}分鐘 疼痛${r.pain || 0}/10${r.spot ? ' ' + r.spot : ''}${r.note ? ' 備註:' + r.note : ''}`).join('\n') || '（最近兩週沒有運動紀錄）';
     const n = new Date();
     const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`, did = rows.some((r) => r.date === today);
-    return `今天${did ? '已經有' : '還沒有'}運動紀錄。現在是 ${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()} ${n.getHours()}:${String(n.getMinutes()).padStart(2, '0')}。主人最近的運動紀錄：\n${lines}`;
+    return `今天${did ? '已經有' : '還沒有'}運動紀錄。今天你已經主動找老大聊過／催過 ${nagKey()} 次（一天上限 2 次，達上限就不要再主動催）。現在是 ${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()} ${n.getHours()}:${String(n.getMinutes()).padStart(2, '0')}。老大最近的運動紀錄：\n${lines}`;
   }
 
+  /* she may start a conversation on her own at most twice a day (greeting / nudging); the count is also told to the brain */
+  const nagKey = () => { try { const d = twNow().day, v = JSON.parse(localStorage.getItem('cg-nag') || '{}'); return v.day === d ? v.n : 0; } catch (e) { return 0; } };
+  const nagBump = () => { try { localStorage.setItem('cg-nag', JSON.stringify({ day: twNow().day, n: nagKey() + 1 })); } catch (e) {} };
   async function ask(mode, userText) {
     if (busy) return;
+    if (mode !== 'user' && nagKey() >= 2) return;
+    if (mode !== 'user') nagBump();
     if (!tok() && !sample) { if (mode === 'user') say('還沒設定大腦喵，按左下角「⚙ AI 設定」貼上貓娘大腦密碼。', 'shy'); return; }
     busy = true; sendBtn.disabled = true;
-    const recent = hist.slice(-10).map((m) => (m.r === 'u' ? '主人：' : '你：') + m.t).join('\n');
+    const recent = hist.slice(-10).map((m) => (m.r === 'u' ? '老大：' : '你：') + m.t).join('\n');
     const task = mode === 'user'
-      ? `主人剛剛對你說：「${userText}」\n請回答他。`
+      ? `老大剛剛對你說：「${userText}」\n請回答他。`
       : mode === 'greet'
-        ? '主人剛打開網頁。請主動開口打個招呼，並根據運動紀錄問他一個簡短的問題或關心他（例如今天練了沒、身體還痠不痠）。'
-        : '你想主動跟主人聊聊。請根據運動紀錄或剛才的對話，問他一個簡短的問題（不要重複問過的事）。';
-    const prompt = `你是一隻住在主人運動紀錄網頁右下角的貓娘（Live2D 角色），個性活潑黏人、有點愛撒嬌，會關心主人的運動和身體。用台灣繁體中文口語回答，偶爾帶一點貓咪語氣（例如「喵」），但不要每句都加。每次回覆最多 2 句、50 字以內，不要用 Markdown、不要用表情符號。主人說身體疼痛嚴重、跛腳、腫脹或麻時，要提醒他去看醫生。不知道的事就老實說，不要亂編。\n\n${ctx()}\n\n最近的對話：\n${recent || '（還沒開始聊）'}\n\n${task}\n只回傳 JSON：{"reply":"你要說的話","emotion":"happy|shy|angry|star|sleepy|none 其中一個，配合語氣"}`;
+        ? '老大剛打開網頁。請主動開口打個招呼，並根據運動紀錄問他一個簡短的問題或關心他（例如今天練了沒、身體還痠不痠）。'
+        : '你想主動跟老大聊聊。請根據運動紀錄或剛才的對話，問他一個簡短的問題（不要重複問過的事）。';
+    const prompt = `你是一隻住在老大運動紀錄網頁右下角的貓娘（Live2D 角色），個性活潑黏人、有點愛撒嬌，會關心老大的運動和身體。用台灣繁體中文口語回答，偶爾帶一點貓咪語氣（例如「喵」），但不要每句都加。每次回覆最多 2 句、50 字以內，不要用 Markdown、不要用表情符號。老大說身體疼痛嚴重、跛腳、腫脹或麻時，要提醒他去看醫生。不知道的事就老實說，不要亂編。\n\n${ctx()}\n\n最近的對話：\n${recent || '（還沒開始聊）'}\n\n${task}\n只回傳 JSON：{"reply":"你要說的話","emotion":"happy|shy|angry|star|sleepy|none 其中一個，配合語氣"}`;
     try {
       let v;
       if (tok()) {
         const msgs = hist.slice(-10).map((m) => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t }));
-        if (mode !== 'user') msgs.push({ role: 'user', content: '（系統提示，不是主人說的話）' + task });
-        const r = await fetch(BRAIN + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ source: 'fitness-web', context: ctx() + '\n你住在主人運動紀錄網頁的右下角，回覆最多兩句。', messages: msgs }) });
+        if (mode !== 'user') msgs.push({ role: 'user', content: '（系統提示，不是老大說的話）' + task });
+        const r = await fetch(BRAIN + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ source: 'fitness-web', context: ctx() + '\n你住在老大運動紀錄網頁的右下角，回覆最多兩句。', messages: msgs }) });
         if (r.status === 401) throw { code: 'bad_token' };
         if (!r.ok) throw { code: 'bad' };
         v = await r.json();
