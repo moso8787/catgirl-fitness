@@ -6,6 +6,19 @@
   if (!bub || !form) return;
   const EMO = ['happy', 'shy', 'angry', 'star', 'sleepy'];
   let sample = null, cg = null, hist = [], busy = false, voice = false;
+  let ana = null, abuf = null, actx = null, lvl = 0;
+  function hookAnalyser(a) {
+    try {
+      if (!actx || actx.state !== 'running') return; /* never route audio into a suspended context (it would be silent) */
+      const src = actx.createMediaElementSource(a);
+      const an = actx.createAnalyser(); an.fftSize = 512; abuf = new Uint8Array(an.fftSize);
+      src.connect(an); an.connect(actx.destination); ana = an;
+    } catch (e) { ana = null; }
+  }
+  const wakeAudio = () => {
+    try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {}
+  };
+  ['pointerdown', 'keydown', 'touchstart'].forEach((n) => window.addEventListener(n, wakeAudio, { passive: true }));
   let typing = false, speaking = false, asked = 0, lastAct = Date.now(), fadeT = null, typeT = null;
   const BRAIN = 'https://catgirl-brain.catgirl-brain.workers.dev';
   const tok = () => { try { return localStorage.getItem('cg-brain-token') || ''; } catch (e) { return ''; } };
@@ -27,7 +40,17 @@
     im.motionManager.on('afterMotionUpdate', () => {
       if (!(typing || speaking)) return;
       const t = performance.now();
-      const v = 0.2 + 0.55 * Math.abs(Math.sin(t / 95)) * (0.65 + 0.35 * Math.sin(t / 250));
+      let v;
+      if (speaking && ana && audio && !audio.paused) {
+        /* real voice volume -> mouth opening */
+        ana.getByteTimeDomainData(abuf);
+        let sum = 0; for (let i = 0; i < abuf.length; i++) { const d = (abuf[i] - 128) / 128; sum += d * d; }
+        const rms = Math.sqrt(sum / abuf.length);
+        lvl = lvl * 0.45 + Math.min(1, rms * 6) * 0.55;
+        v = lvl < 0.06 ? 0 : Math.min(1, 0.12 + lvl * 1.1);
+      } else {
+        v = 0.2 + 0.55 * Math.abs(Math.sin(t / 95)) * (0.65 + 0.35 * Math.sin(t / 250));
+      }
       im.coreModel.setParameterValueById('ParamMouthOpenY', v);
     });
     setTimeout(() => { if (tok() || sample) ask('greet'); }, 6000);
@@ -53,7 +76,7 @@
         const r = await fetch(BRAIN + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, emotion: emo || 'neutral' }) });
         if (!r.ok) throw new Error('tts ' + r.status);
         const url = URL.createObjectURL(await r.blob());
-        const a = new Audio(url); audio = a;
+        const a = new Audio(url); audio = a; hookAnalyser(a);
         a.onplay = () => { speaking = true; };
         a.onended = a.onerror = () => { speaking = false; URL.revokeObjectURL(url); };
         await a.play();

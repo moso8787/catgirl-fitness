@@ -231,6 +231,124 @@
     throwBall(e.clientX);
   });
 
+
+  /* touch play on the Live2D figure: rub her head (happy), rub her tummy (tickle), drag her sleeve / cloak (pull).
+     Only existing model parameters are driven, added on top of whatever the motions are doing. */
+  const fx = {};
+  const fxSet = (id, v, k) => { const f = fx[id] || (fx[id] = { cur: 0, tgt: 0, k: 6 }); f.tgt = v; if (k) f.k = k; };
+  const fxRelease = (k) => { for (const id in fx) { fx[id].tgt = 0; fx[id].k = k || 5; } };
+  window.__cgFx = fx;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  let fxHooked = false, g = null, sayAt = {}, quietUntil = 0;
+  const say2 = (kind, list, emo) => {
+    const n = performance.now(); if (n - (sayAt[kind] || 0) < 7000 || !window.__cgSay) return;
+    sayAt[kind] = n; window.__cgSay(list[Math.floor(Math.random() * list.length)], emo, true);
+  };
+  function hookFx() {
+    if (fxHooked || !cg()) return; fxHooked = true;
+    const im = cg().model.internalModel; let tp = performance.now();
+    im.on('beforeModelUpdate', () => {
+      const now = performance.now(), dt = Math.min(0.1, (now - tp) / 1000); tp = now;
+      if (g && g.active) tickGesture(now);
+      for (const id in fx) {
+        const f = fx[id]; f.cur += (f.tgt - f.cur) * (1 - Math.exp(-dt * f.k));
+        if (Math.abs(f.cur) > 0.003 || f.tgt !== 0) im.coreModel.addParameterValueById(id, f.cur);
+      }
+    });
+  }
+  const fxPoll = setInterval(() => { if (cg()) { clearInterval(fxPoll); hookFx(); } }, 500);
+  const cvs = document.getElementById('cgCanvas');
+  function zoneOf(cx, cy) {
+    try {
+      const b = cg().model.getBounds(), r = cvs.getBoundingClientRect();
+      const u = (cx - r.left - b.x) / b.width, v = (cy - r.top - b.y) / b.height;
+      if (u < -0.05 || u > 1.05 || v < 0 || v > 1) return null;
+      if (v < 0.30 && u > 0.22 && u < 0.78) return 'head';
+      if (v >= 0.28 && v < 0.72 && (u < 0.28 || u > 0.72)) return 'side';
+      if (v >= 0.30 && v < 0.64) return 'belly';
+    } catch (e) {}
+    return null;
+  }
+  function startGesture(kind) {
+    g.kind = kind; g.active = true; g.t1 = performance.now();
+    const c = cg();
+    if (kind === 'pat') { try { c.setExp('happy', 4000); } catch (e) {} say2('pat', ['嘿嘿～好舒服…', '再摸一下嘛～', '喵～主人的手暖暖的。'], 'happy'); }
+    if (kind === 'tickle') { try { c.setExp('happy', 3000); } catch (e) {} say2('tickle', ['哈哈哈～癢癢啦！住手！', '噗哈哈～不要搔我腰啦！', '咿～好癢～哈哈哈！'], 'happy'); }
+  }
+  function tickGesture(now) {
+    const t = now - g.t1, held = !!g.down;
+    if (g.kind === 'pat') {
+      const lean = clamp((g.lx - g.cx0) / 60, -1, 1);
+      fxSet('ParamEyeLSmile', 1, 8); fxSet('ParamEyeRSmile', 1, 8); fxSet('ParamCheek', 0.9, 6);
+      fxSet('ParamAngleY', -9, 6); fxSet('ParamAngleX', lean * 9, 6); fxSet('ParamAngleZ', Math.sin(t / 330) * 4 + lean * -4, 6);
+      if (!held && now - g.up > 900) endGesture(4);
+      else if (held && now - g.lastMove > 1600) endGesture(4);
+    } else if (g.kind === 'tickle') {
+      fxSet('ParamEyeLSmile', 1, 12); fxSet('ParamEyeRSmile', 1, 12); fxSet('ParamCheek', 1, 8);
+      fxSet('ParamMouthOpenY', 0.3 + 0.35 * Math.abs(Math.sin(t / 75)), 20);
+      fxSet('ParamBodyAngleZ', 5.5 * Math.sin(t / 62), 20); fxSet('ParamAngleZ', 4 * Math.sin(t / 80 + 1), 20);
+      fxSet('ParamArmL', 0.7 * Math.sin(t / 58), 20); fxSet('ParamArmR', -0.7 * Math.sin(t / 58), 20);
+      if (t > 5500 && !g.mad) {
+        g.mad = true; try { cg().setExp('angry', 2600); } catch (e) {}
+        say2('mad', ['哼！夠了啦，再搔我就生氣囉！', '嗚～笑到沒力氣了，不准再玩了！'], 'angry');
+        g.down = false; g.up = now - 300;
+      }
+      if (!held && now - g.up > 1100) endGesture(5);
+    } else if (g.kind === 'pull') {
+      const pull = clamp((g.lx - g.x0) / 80, -1, 1);
+      fxSet('ParamBodyAngleX', pull * 7, 9); fxSet('ParamAngleX', pull * 12, 9); fxSet('ParamAngleZ', pull * -6, 9);
+      fxSet('ParamCloth', pull * 0.9, 9);
+      fxSet(g.left ? 'ParamArmR' : 'ParamArmL', pull, 9);
+      if (Math.abs(pull) > 0.55) {
+        if (!g.shyT) g.shyT = now;
+        if (now - g.shyT > 300 && !g.shy) {
+          g.shy = true; try { cg().setExp('shy', 3000); } catch (e) {}
+          say2('pull', ['呀！不要拉我的衣服啦～', '嗚…袖子要皺掉了…', '主人好壞～人家會害羞的！'], 'shy');
+        }
+        if (g.shy) fxSet('ParamCheek', 1, 6);
+      }
+      if (!held) endGesture(5, true);
+    }
+  }
+  function endGesture(k, jiggle) {
+    fxRelease(k);
+    if (jiggle) { try { cg().model.motion('Breeze', undefined, 2); } catch (e) {} }
+    g = null;
+  }
+  if (cvs) {
+    cvs.style.touchAction = 'none';
+    cvs.addEventListener('pointerdown', (e) => {
+      if (state !== 'awake' || !cg() || g) return;
+      const z = zoneOf(e.clientX, e.clientY); if (!z) return;
+      const r = cvs.getBoundingClientRect(), b = cg().model.getBounds();
+      g = { zone: z, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, cx0: r.left + b.x + b.width / 2,
+            t0: performance.now(), lastMove: performance.now(), sx: 0, sy: 0, changes: 0, path: 0, down: true, active: false,
+            left: (e.clientX - r.left - b.x) / b.width < 0.5 };
+      try { cvs.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    cvs.addEventListener('pointermove', (e) => {
+      if (!g || !g.down) return;
+      const dx = e.clientX - g.lx, dy = e.clientY - g.ly, now = performance.now();
+      g.lx = e.clientX; g.ly = e.clientY;
+      const m = Math.abs(dx) + Math.abs(dy);
+      if (m > 1) g.lastMove = now;
+      g.path += m;
+      if (Math.abs(dx) > 2 && Math.sign(dx) !== g.sx) { if (g.sx) g.changes++; g.sx = Math.sign(dx); }
+      if (Math.abs(dy) > 2 && Math.sign(dy) !== g.sy) { if (g.sy) g.changes++; g.sy = Math.sign(dy); }
+      if (g.active) return;
+      if (g.zone === 'head' && (g.changes >= 2 || g.path > 90)) startGesture('pat');
+      else if (g.zone === 'belly' && g.changes >= 3 && g.path > 120) startGesture('tickle');
+      else if (g.zone === 'side' && Math.abs(g.lx - g.x0) > 10) startGesture('pull');
+    });
+    const up = () => {
+      if (!g) return;
+      if (g.active) { g.down = false; g.up = performance.now(); window.__cgSuppressClick = performance.now() + 400; }
+      else g = null;
+    };
+    cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+    cvs.addEventListener('click', (e) => { if (performance.now() < (window.__cgSuppressClick || 0)) e.stopImmediatePropagation(); }, true);
+  }
+
   /* eased "hold" parameters: sit (ParamSit 0..1) and crouch (ParamBodyAngleY toward -10) */
   const holds = { ParamSit: { cur: 0, tgt: 0 }, ParamBodyAngleY: { cur: 0, tgt: 0 } };
   let hooked = false, holdT = 0;
