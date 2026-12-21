@@ -5,8 +5,8 @@
   if (!box || !panel) return;
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const SLEEP_AFTER = 4 * 60000;
-  const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/sleep/sleep_0${i}.webp`);
-  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
+  const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/sleep/sleep_0${i}.webp?v=3`);
+  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp?v=3`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
   WFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
   let wf = 0, wAnim = 0;
   let frame = 0, sleepAnim = 0;
