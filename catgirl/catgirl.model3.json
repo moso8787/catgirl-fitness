@@ -34,6 +34,13 @@
      "FadeInTime": 0.2,
      "FadeOutTime": 0.3
     }
+   ],
+   "Breeze": [
+    {
+     "File": "breeze.motion3.json",
+     "FadeInTime": 0.15,
+     "FadeOutTime": 0.4
+    }
    ]
   },
   "Expressions": [

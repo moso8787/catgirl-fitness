@@ -118,6 +118,13 @@
       }
     });
   }
+  /* every few seconds a tiny shake (Breeze motion): physics only reacts to motion, so this keeps hair, tail and cloak swinging.
+     Played at idle priority so real actions are never interrupted. */
+  function breeze() {
+    if (calm || state !== 'awake' || closed() || document.hidden || !cg()) return;
+    try { if (cg().model.internalModel.motionManager.queueManager.isFinished()) cg().model.motion('Breeze', undefined, 1); } catch (e) {}
+  }
+  (function loop() { setTimeout(() => { breeze(); loop(); }, 3000 + Math.random() * 3500); })();
   const hookPoll = setInterval(() => { if (cg()) { clearInterval(hookPoll); hook(); } }, 500);
   function release() { holds.ParamSit.tgt = 0; holds.ParamBodyAngleY.tgt = 0; clearTimeout(holdT); }
   function act(name) {
