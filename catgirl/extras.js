@@ -429,7 +429,8 @@
   function act(name) {
     if (!cg()) return;
     if (name === 'sleep') { sleep(); return; }
-    if (state === 'asleep') return;
+    if (state === 'asleep') wake(true); /* she was told to do something: get up first instead of ignoring it */
+    if (state === 'walking' && name === 'walk') return;
     if (state === 'walking' && name !== 'walk') stopWalk();
     release();
     const m = cg().model;
