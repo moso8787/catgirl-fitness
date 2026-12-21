@@ -73,6 +73,20 @@
       scheduleDream();
     }, 35000 + Math.random() * 55000);
   }
+  let lastDreamNow = 0;
+  async function dreamNow() {
+    if (Date.now() - lastDreamNow < 20000) return; lastDreamNow = Date.now();
+    let tk = ''; try { tk = localStorage.getItem('cg-brain-token') || ''; } catch (e) {}
+    let text = '';
+    if (tk) {
+      try {
+        const r = await fetch('https://catgirl-brain.catgirl-brain.workers.dev/dream', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tk }, body: JSON.stringify({ recent: recent.join('、') }) });
+        if (r.ok) text = (await r.json()).text || '';
+      } catch (e) {}
+    }
+    if (!text) text = ['唔…再五分鐘…', '喵…那是我的魚…', '嘿嘿…好香喔…'][Math.floor(Math.random() * 3)];
+    if (state === 'asleep' && window.__cgSay) { window.__cgSay(text, 'sleepy'); recent.push(text.slice(0, 12)); if (recent.length > 3) recent.shift(); }
+  }
   function wake(quiet) {
     if (state !== 'asleep') return;
     state = 'awake'; window.__cgAsleep = false; lastAct = Date.now();
@@ -445,6 +459,9 @@
   window.addEventListener('cg-activity', () => { if (state === 'asleep') wake(); else { touch(); if (state === 'walking') stopWalk(); } });
   setInterval(() => { if (state === 'awake' && Date.now() - lastAct > SLEEP_AFTER) sleep(); }, 10000);
   setTimeout(() => { FRAMES.forEach((f) => { const i = new Image(); i.src = f; }); }, 15000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'walking') stopWalk(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state === 'walking') stopWalk();
+    if (!document.hidden && state === 'asleep') dreamNow(); /* came back to the tab while she's dozing: a sleep-talk line */
+  });
   window.__cgExtras = { sleep, wake, walk, stopWalk, act, throwBall };
 })();

@@ -23,6 +23,17 @@
   const BRAIN = 'https://catgirl-brain.catgirl-brain.workers.dev';
   const tok = () => { try { return localStorage.getItem('cg-brain-token') || ''; } catch (e) { return ''; } };
   let audio = null;
+  /* voice volume slider (0-100, remembered) */
+  let vol = 0.8; try { const v = parseFloat(localStorage.getItem('cg-vol')); if (v >= 0 && v <= 1) vol = v; } catch (e) {}
+  const volRow = document.createElement('label');
+  volRow.style.cssText = 'display:flex;align-items:center;gap:6px;margin:4px 2px 0;font-size:12px;opacity:.85';
+  volRow.innerHTML = '<span>音量</span><input id="cgVol" type="range" min="0" max="100" step="5" style="flex:1;min-width:0" aria-label="貓娘聲音大小">';
+  form.parentNode.insertBefore(volRow, form.nextSibling);
+  const volIn = volRow.querySelector('input'); volIn.value = String(Math.round(vol * 100));
+  volIn.addEventListener('input', () => {
+    vol = volIn.value / 100; try { localStorage.setItem('cg-vol', String(vol)); } catch (e) {}
+    if (audio) { try { audio.volume = vol; } catch (e) {} }
+  });
   const poke = () => { try { window.dispatchEvent(new Event('cg-activity')); } catch (e) {} };
   try { voice = localStorage.getItem('cg-voice') === '1'; } catch (e) {}
 
@@ -53,8 +64,27 @@
       }
       im.coreModel.setParameterValueById('ParamMouthOpenY', v);
     });
-    setTimeout(() => { if (tok() || sample) ask('greet'); }, 6000);
+    setTimeout(() => { if (briefDue()) briefing(); else if (tok() || sample) ask('greet'); }, 6000);
+    setInterval(() => { if (briefDue() && !document.hidden) briefing(); }, 30000);
   }, 400);
+
+  /* morning briefing: ~6:00 Taiwan time (page open), or the first time the page is opened that morning (before noon) */
+  const twNow = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' }).formatToParts(new Date()); const o = {}; p.forEach((x) => { o[x.type] = x.value; }); return { day: `${o.year}-${o.month}-${o.day}`, hour: +o.hour % 24 }; };
+  function briefDue() {
+    if (!tok() || busy) return false;
+    const n = twNow(); if (n.hour < 6 || n.hour >= 12) return false;
+    try { return localStorage.getItem('cg-brief-day') !== n.day; } catch (e) { return false; }
+  }
+  async function briefing() {
+    const n = twNow(); try { localStorage.setItem('cg-brief-day', n.day); } catch (e) {}
+    try {
+      poke(); /* wake her if she is asleep */
+      const r = await fetch(BRAIN + '/briefing', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ source: 'catgirl-fitness', context: ctx() }) });
+      if (!r.ok) throw new Error('briefing ' + r.status);
+      const j = await r.json(); if (j.reply) say(j.reply, EMO.includes(j.emotion) ? j.emotion : 'happy');
+    } catch (e) { try { localStorage.removeItem('cg-brief-day'); } catch (_) {} }
+  }
+  window.__cgBriefing = briefing;
 
   function say(text, emo, silent) {
     clearTimeout(fadeT); clearInterval(typeT);
@@ -76,7 +106,7 @@
         const r = await fetch(BRAIN + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, emotion: emo || 'neutral' }) });
         if (!r.ok) throw new Error('tts ' + r.status);
         const url = URL.createObjectURL(await r.blob());
-        const a = new Audio(url); audio = a; hookAnalyser(a);
+        const a = new Audio(url); a.volume = vol; audio = a; hookAnalyser(a);
         a.onplay = () => { speaking = true; };
         a.onended = a.onerror = () => { speaking = false; URL.revokeObjectURL(url); };
         await a.play();
@@ -86,7 +116,7 @@
     if (!('speechSynthesis' in window) || tok()) return;
     try {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'zh-TW'; u.pitch = 1.5; u.rate = 1.05;
+      u.lang = 'zh-TW'; u.pitch = 1.5; u.rate = 1.05; u.volume = vol;
       u.onstart = () => { speaking = true; };
       u.onend = u.onerror = () => { speaking = false; };
       speechSynthesis.speak(u);
