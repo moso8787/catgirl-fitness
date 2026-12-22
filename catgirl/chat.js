@@ -87,11 +87,11 @@
   window.__cgBriefing = briefing;
 
   let sayId = 0;
-  function typeOut(text, per) {
-    clearInterval(typeT); bub.textContent = '';
+  function typeOut(text, per, prefix) {
+    clearInterval(typeT); prefix = prefix || ''; bub.textContent = prefix;
     let i = 0; typing = true;
     typeT = setInterval(() => {
-      i++; bub.textContent = text.slice(0, i);
+      i++; bub.textContent = prefix + text.slice(0, i);
       if (i >= text.length) { clearInterval(typeT); typing = false; fadeT = setTimeout(() => { bub.hidden = true; }, 20000); }
     }, per);
   }
@@ -104,17 +104,64 @@
     if (voice && !silent && tok()) {
       /* fetch the voice first, then show the text, expression and play together so subtitle, voice and motion stay in sync */
       typing = false; bub.textContent = '…';
-      return speak(text, emo).then((ms) => {
-        if (my !== sayId) return false;
-        begin(ms ? Math.max(40, Math.min(170, (ms * 0.92) / Math.max(1, text.length))) : 75);
-        return true;
-      });
+      return speakChain(text, emo, my, begin);
     }
     begin(75);
     if (voice && !silent) speak(text, emo);
     return Promise.resolve(true);
   }
   window.__cgSay = (t, e, sl) => say(t, e, sl);
+  /* split a reply into sentences and fetch every voice clip at once; the first clip plays as soon as it is ready
+     (short first sentence = faster first sound) and the next ones follow back to back */
+  function splitText(t) {
+    let p = (t.match(/[^。！？!?～…\n]+[。！？!?～…]*/g) || [t]).map((x) => x.trim()).filter(Boolean);
+    const out = [];
+    for (const x of p) { if (out.length && out[out.length - 1].replace(/[。！？!?～…]/g, '').length < 6) out[out.length - 1] += x; else out.push(x); }
+    while (out.length > 3) { const l = out.pop(); out[out.length - 1] += l; }
+    return out.length ? out : [t];
+  }
+  async function ttsUrl(text, emo) {
+    try {
+      const r = await fetch(BRAIN + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, emotion: emo || 'neutral' }) });
+      if (!r.ok) throw new Error('tts ' + r.status);
+      return URL.createObjectURL(await r.blob());
+    } catch (e) { return null; }
+  }
+  async function speakChain(text, emo, my, begin) {
+    try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+    const parts = splitText(text), urls = parts.map((p) => ttsUrl(p, emo));
+    const free = () => urls.forEach((u) => u.then((x) => { if (x) URL.revokeObjectURL(x); }));
+    const first = await urls[0];
+    if (my !== sayId) { free(); return false; }
+    if (!first) { begin(75); free(); return true; } /* voice failed: just show the text */
+    const playOne = (url, part, prefix, startCb) => new Promise((res) => {
+      const a = new Audio(url); a.volume = vol; audio = a; hookAnalyser(a);
+      a.onended = a.onerror = () => { URL.revokeObjectURL(url); res(); };
+      a.play().then(() => { speaking = true; startCb(isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 : 0); }).catch(() => res());
+    });
+    const per = (ms, len) => (ms ? Math.max(40, Math.min(170, (ms * 0.92) / Math.max(1, len))) : 75);
+    let shown = '';
+    const run = async () => {
+      for (let i = 0; i < parts.length; i++) {
+        const url = i === 0 ? first : await urls[i];
+        if (my !== sayId) { free(); return; }
+        if (!url) { shown += parts[i]; bub.textContent = shown; typing = false; continue; }
+        const prefix = shown;
+        await playOne(url, parts[i], prefix, (ms) => {
+          if (my !== sayId) return;
+          if (i === 0) begin(per(ms, parts[0].length)); else typeOut(parts[i], per(ms, parts[i].length), prefix);
+        });
+        shown += parts[i];
+      }
+      if (my === sayId) { speaking = false; typing = false; bub.textContent = text; }
+    };
+    return new Promise((resolve) => {
+      let done = false;
+      const prevBegin = begin;
+      begin = (p) => { prevBegin(p); if (!done) { done = true; resolve(true); } };
+      run().then(() => { if (!done) { done = true; if (my === sayId) prevBegin(75); resolve(true); } }).catch(() => { speaking = false; if (!done) { done = true; resolve(true); } });
+    });
+  }
   async function speak(text, emo) {
     try {
       if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -153,10 +200,25 @@
   /* she may start a conversation on her own at most twice a day (greeting / nudging); the count is also told to the brain */
   const nagKey = () => { try { const d = twNow().day, v = JSON.parse(localStorage.getItem('cg-nag') || '{}'); return v.day === d ? v.n : 0; } catch (e) { return 0; } };
   const nagBump = () => { try { localStorage.setItem('cg-nag', JSON.stringify({ day: twNow().day, n: nagKey() + 1 })); } catch (e) {} };
+  /* the moment a message is sent she reacts (thinking bubble, head tilt, a short 'mm~' if voice is on) so the wait never feels like a freeze */
+  const ACKS = ['catgirl/ack/ack1.wav?v=1', 'catgirl/ack/ack1.wav?v=1', 'catgirl/ack/ack2.wav?v=1', 'catgirl/ack/ack3.wav?v=1'];
+  function instantAck() {
+    try {
+      clearTimeout(fadeT); clearInterval(typeT); typing = false; bub.hidden = false; bub.textContent = '…';
+      if (cg) { try { cg.model.motion('Tilt', undefined, 1); } catch (e) {} }
+      if (voice && tok() && !window.__cgAsleep) {
+        if (audio) { try { audio.pause(); } catch (e) {} }
+        const a = new Audio(ACKS[Math.floor(Math.random() * ACKS.length)]); a.volume = vol; audio = a; hookAnalyser(a);
+        a.onended = a.onerror = () => { if (audio === a) speaking = false; };
+        a.play().then(() => { speaking = true; }).catch(() => {});
+      }
+    } catch (e) {}
+  }
   async function ask(mode, userText) {
     if (busy) return;
     if (mode !== 'user' && nagKey() >= 2) return;
     if (mode !== 'user') nagBump();
+    if (mode === 'user') instantAck();
     if (!tok() && !sample) { if (mode === 'user') say('還沒設定大腦喵，按左下角「⚙ AI 設定」貼上貓娘大腦密碼。', 'shy'); return; }
     busy = true; sendBtn.disabled = true;
     const recent = hist.slice(-10).map((m) => (m.r === 'u' ? '老大：' : '你：') + m.t).join('\n');
