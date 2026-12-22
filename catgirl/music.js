@@ -75,40 +75,64 @@
   }
   const hp = setInterval(() => { if (cg()) { clearInterval(hp); hook(); } }, 500);
 
-  /* picture dances (from the GPT art): now and then she swaps from the Live2D dance to a 6-frame sprite dance, changing frame on the beat */
-  const DS = { A: [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/A${i}.webp?v=1`), B: [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/B${i}.webp?v=1`), C: [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/C${i}.webp?v=1`) };
-  let dprel = false, dT = 0, dRaf = 0, dToggle = 0, dAnim = null;
+  /* picture dances (from the GPT art): now and then she swaps from the Live2D dance to a 6-frame sprite dance, changing frame on the beat.
+     Sets: A/B/C = dances (everyday outfit), I = idol, L = lyrical, R = rock (the last three hold a microphone; L and R are the stage outfit).
+     'open' lists the frames with an open mouth: while she sings her own song, loud passages pick those and quiet ones pick the closed frames. */
+  const mk = (k, v) => [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/${k}${i}.webp?v=${v}`);
+  const DS = { A: mk('A', 1), B: mk('B', 1), C: mk('C', 1), I: mk('I', 1), L: mk('L', 1), R: mk('R', 1) };
+  const WIDE = { I: 1, L: 1, R: 1 }; /* these were cut with a wider window */
+  const OPEN = { I: [1, 2, 3, 5], L: [1, 2, 3, 4], R: [1, 2, 3, 4] }; /* 0-based indexes with an open mouth */
+  const ROT = ['C', 'A', 'B', 'I', 'C', 'A', 'B', 'L', 'C', 'A', 'B', 'R']; /* YouTube rotation */
+  const STYLE = { idol: 'I', lyric: 'L', rock: 'R' };
+  let dprel = false, dT = 0, dToggle = 0, dAnim = null, segs = null;
   const dEl = document.createElement('img');
   dEl.id = 'cgDance'; dEl.hidden = true; dEl.draggable = false; dEl.setAttribute('aria-hidden', 'true');
-  dEl.style.cssText = 'position:fixed;z-index:22;pointer-events:none;user-select:none;will-change:transform';
+  dEl.style.cssText = 'position:fixed;z-index:22;pointer-events:none;user-select:none;will-change:transform,opacity;transition:opacity .22s';
   document.body.appendChild(dEl);
   const st2 = document.createElement('style'); st2.textContent = '#cg.dancing2 #cgCanvas{visibility:hidden}'; document.head.appendChild(st2);
-  function preloadDance() { if (dprel) return; dprel = true; DS.A.concat(DS.B, DS.C).forEach((u) => { const im = new Image(); im.src = u; }); }
+  function preloadDance() { if (dprel) return; dprel = true; Object.values(DS).forEach((a) => a.forEach((u) => { const im = new Image(); im.src = u; })); }
   function endSprite() {
     clearTimeout(dT); if (dAnim) { try { dAnim.cancel(); } catch (e) {} dAnim = null; }
-    dEl.hidden = true; cgEl.classList.remove('dancing2');
+    dEl.style.opacity = '0';
+    setTimeout(() => { if (!dEl.style.opacity || dEl.style.opacity === '0') { dEl.hidden = true; } }, 240);
+    cgEl.classList.remove('dancing2');
   }
-  function liveFor() { return (singing ? 18000 + Math.random() * 12000 : 7000 + Math.random() * 6000); }
+  function liveFor() { return (singing ? 14000 + Math.random() * 10000 : 7000 + Math.random() * 6000); }
+  /* which set to dance: while singing the song.json segments decide (idol / lyric / rock / dance); otherwise the rotation */
+  function pickSet() {
+    if (singing && segs && segs.length) {
+      const t = sa ? sa.currentTime : 0; let st = segs[0].style;
+      segs.forEach((g) => { if (t >= g.from) st = g.style; });
+      if (STYLE[st]) return STYLE[st];
+    }
+    return singing ? 'I' : ROT[dToggle++ % ROT.length];
+  }
   function danceLoop() {
     clearTimeout(dT);
     if (!dancing) return;
     dT = setTimeout(() => {
       if (!dancing || calm) return;
-      const seq = DS['CAB'[dToggle++ % 3]], beat = 60000 / bpm, panel = document.getElementById('cgPanel');
+      const key = pickSet(), seq = DS[key], beat = 60000 / bpm, panel = document.getElementById('cgPanel');
       if (!panel || cgEl.classList.contains('closed')) { danceLoop(); return; }
-      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42), Wd = H * 308 / 395;
+      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42), Wd = H * (WIDE[key] ? 357 : 308) / 395;
       dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
       dEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2)) + 'px';
       dEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
-      let i = 0, n = singing ? 6 : 12;
+      let i = 0, k = 0, n = singing ? 8 : 12, ci = 0, oi = 0, last = -1;
+      const open = OPEN[key] || [], closed = [0, 1, 2, 3, 4, 5].filter((x) => open.indexOf(x) < 0);
       const step = () => {
         if (!dancing) { endSprite(); return; }
         if (i >= n) { endSprite(); danceLoop(); return; }
-        dEl.src = seq[i % 6]; i++;
-        if (i === 1) { dEl.hidden = false; cgEl.classList.add('dancing2'); dAnim = dEl.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-7px)' }, { transform: 'translateY(0)' }], { duration: beat, iterations: Infinity }); }
+        let f;
+        if (singing && open.length && closed.length) { /* mouth follows the voice, but keeps cycling so it never jumps around */
+          if (lvl > 0.3) { f = open[oi++ % open.length]; } else { f = closed[ci++ % closed.length]; }
+          if (f === last) f = (f + 1) % 6;
+        } else f = i % 6;
+        last = f; dEl.src = seq[f]; i++;
+        if (i === 1) { dEl.hidden = false; requestAnimationFrame(() => { dEl.style.opacity = '1'; }); cgEl.classList.add('dancing2'); dAnim = dEl.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-7px)' }, { transform: 'translateY(0)' }], { duration: beat, iterations: Infinity }); }
         dT = setTimeout(step, beat);
       };
-      step();
+      dEl.style.opacity = '0'; step();
     }, liveFor());
   }
   function setDancing(on) {
@@ -176,7 +200,7 @@
     if (singing) return true;
     let ok = false; try { ok = (await fetch(SONG, { method: 'HEAD', cache: 'no-store' })).ok; } catch (e) {}
     if (!ok) { say('我的歌還沒準備好喵，等老大把歌放進來我就唱給你聽～', 'shy'); return true; }
-    try { const j = await (await fetch(SONGINFO, { cache: 'no-store' })).json(); song = j; if (j && j.bpm >= 60 && j.bpm <= 200) { bpm = j.bpm; paintBpm(); } } catch (e) {}
+    try { const j = await (await fetch(SONGINFO, { cache: 'no-store' })).json(); song = j; if (j && j.bpm >= 60 && j.bpm <= 200) { bpm = j.bpm; paintBpm(); } segs = (j && Array.isArray(j.segments)) ? j.segments.slice().sort((x, y) => x.from - y.from) : null; } catch (e) {}
     try {
       if (yt && ytPlaying) yt.pauseVideo();
       if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
