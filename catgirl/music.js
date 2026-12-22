@@ -224,6 +224,10 @@
     } catch (e) { say('唱不出來喵，可能是瀏覽器擋住了聲音，再按一次看看。', 'shy'); }
     return true;
   }
+  /* "跳舞": dance to whatever is playing; if nothing is, she plays her own song (dance sprites lead) */
+  function danceNow() { if (ytPlaying || singing) { setDancing(true); say('好喔～看我跳！', 'happy'); return true; } return sing(); }
+  function stopAll() { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } setDancing(false); say('好～不跳了喵。', 'happy'); }
+  window.__cgDanceNow = danceNow; window.__cgMusicStop = stopAll;
   window.__cgSing = sing; window.__cgDance = setDancing;
   pan.querySelector('#cgSing').addEventListener('click', sing);
   pan.querySelector('#cgMStop').addEventListener('click', () => { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } setDancing(false); });
