@@ -544,7 +544,7 @@
     if (doodling || perched || scaring || state !== 'awake' || closed() || !cg() || document.hidden || calm || window.__cgMusic || window.__cgWaking || window.__cgScareBusy) return false;
     if (!dPre) { dPre = true; DF.forEach((u) => { const im = new Image(); im.src = u; }); }
     doodling = true; release();
-    const pr = panel.getBoundingClientRect(), H = Math.min(180, innerHeight * 0.259), Wd = H * 560 / 512;
+    const pr = panel.getBoundingClientRect(), H = Math.min(144, innerHeight * 0.207), Wd = H * 560 / 512;
     dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
     dEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd * 0.36)) + 'px';
     dEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
