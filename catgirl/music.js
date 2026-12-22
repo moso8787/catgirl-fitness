@@ -76,14 +76,14 @@
   const hp = setInterval(() => { if (cg()) { clearInterval(hp); hook(); } }, 500);
 
   /* picture dances (from the GPT art): now and then she swaps from the Live2D dance to a 6-frame sprite dance, changing frame on the beat */
-  const DS = { A: [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/A${i}.webp?v=1`), B: [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/B${i}.webp?v=1`) };
+  const DS = { A: [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/A${i}.webp?v=1`), B: [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/B${i}.webp?v=1`), C: [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/C${i}.webp?v=1`) };
   let dprel = false, dT = 0, dRaf = 0, dToggle = 0, dAnim = null;
   const dEl = document.createElement('img');
   dEl.id = 'cgDance'; dEl.hidden = true; dEl.draggable = false; dEl.setAttribute('aria-hidden', 'true');
   dEl.style.cssText = 'position:fixed;z-index:22;pointer-events:none;user-select:none;will-change:transform';
   document.body.appendChild(dEl);
   const st2 = document.createElement('style'); st2.textContent = '#cg.dancing2 #cgCanvas{visibility:hidden}'; document.head.appendChild(st2);
-  function preloadDance() { if (dprel) return; dprel = true; DS.A.concat(DS.B).forEach((u) => { const im = new Image(); im.src = u; }); }
+  function preloadDance() { if (dprel) return; dprel = true; DS.A.concat(DS.B, DS.C).forEach((u) => { const im = new Image(); im.src = u; }); }
   function endSprite() {
     clearTimeout(dT); if (dAnim) { try { dAnim.cancel(); } catch (e) {} dAnim = null; }
     dEl.hidden = true; cgEl.classList.remove('dancing2');
@@ -94,7 +94,7 @@
     if (!dancing) return;
     dT = setTimeout(() => {
       if (!dancing || calm) return;
-      const seq = DS[(dToggle++ % 2) ? 'B' : 'A'], beat = 60000 / bpm, panel = document.getElementById('cgPanel');
+      const seq = DS['CAB'[dToggle++ % 3]], beat = 60000 / bpm, panel = document.getElementById('cgPanel');
       if (!panel || cgEl.classList.contains('closed')) { danceLoop(); return; }
       const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42), Wd = H * 308 / 395;
       dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
