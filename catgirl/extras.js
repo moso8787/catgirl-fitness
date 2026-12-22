@@ -525,6 +525,40 @@
     perchT = setTimeout(endPerch, 40000);
     return true;
   }
+  /* bored: she crouches and draws circles on the ground with one finger (D1-6 loop), then stands back up */
+  const DF = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/D${i}.webp?v=1`);
+  const dEl = document.createElement('img');
+  dEl.id = 'cgDoodle'; dEl.hidden = true; dEl.draggable = false; dEl.setAttribute('aria-hidden', 'true');
+  dEl.style.cssText = 'position:fixed;z-index:22;pointer-events:none;user-select:none;opacity:0;transition:opacity .3s';
+  document.body.appendChild(dEl);
+  const stD = document.createElement('style'); stD.textContent = '#cg.doodling #cgCanvas{visibility:hidden}'; document.head.appendChild(stD);
+  let doodling = false, dT = 0, dPre = false;
+  function endDoodle() {
+    if (!doodling) return;
+    clearTimeout(dT); dEl.style.opacity = '0'; box.classList.remove('doodling');
+    dT = setTimeout(() => { dEl.hidden = true; doodling = false; }, 320);
+  }
+  function doodle() {
+    if (doodling || state !== 'awake' || closed() || !cg() || document.hidden || calm || window.__cgMusic || window.__cgWaking || window.__cgScareBusy) return false;
+    if (!dPre) { dPre = true; DF.forEach((u) => { const im = new Image(); im.src = u; }); }
+    doodling = true; release();
+    const pr = panel.getBoundingClientRect(), H = Math.min(250, innerHeight * 0.36), Wd = H * 560 / 512;
+    dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
+    dEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd * 0.36)) + 'px';
+    dEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
+    dEl.src = DF[0]; dEl.hidden = false; box.classList.add('doodling');
+    requestAnimationFrame(() => { dEl.style.opacity = '1'; });
+    let n = 0; const total = 6 * (4 + Math.floor(Math.random() * 3));
+    const step = () => {
+      if (!doodling) return;
+      if (state !== 'awake' || n >= total) { endDoodle(); return; }
+      dEl.src = DF[n % 6]; n++; dT = setTimeout(step, 230);
+    };
+    dT = setTimeout(step, 400);
+    return true;
+  }
+  window.addEventListener('pointerdown', endDoodle, { passive: true });
+  window.addEventListener('cg-activity', endDoodle);
   function release() { holds.ParamSit.tgt = 0; holds.ParamBodyAngleY.tgt = 0; clearTimeout(holdT); if (perched) endPerch(); }
   function act(name) {
     if (!cg()) return;
@@ -538,6 +572,7 @@
     else if (name === 'walk') walk(true);
     else if (name === 'perch') { if (!perch()) { holds.ParamSit.tgt = 1; holdT = setTimeout(release, 25000); } }
     else if (name === 'sit') { holds.ParamSit.tgt = 1; holdT = setTimeout(release, 25000); }
+    else if (name === 'doodle') { if (!doodle()) { holds.ParamBodyAngleY.tgt = -10; holdT = setTimeout(release, 7000); } }
     else if (name === 'crouch') { holds.ParamBodyAngleY.tgt = -10; holdT = setTimeout(release, 7000); }
   }
   window.__cgAct = act;
@@ -548,7 +583,7 @@
     if (idle < 30000 || Math.random() > 0.6) return;
     const r = Math.random();
     if (Math.random() < 0.07) { scare(); return; }
-    act(r < 0.25 ? 'sway' : r < 0.4 ? 'sit' : r < 0.6 ? 'perch' : r < 0.75 ? 'crouch' : r < 0.9 ? 'walk' : 'stand');
+    act(r < 0.2 ? 'sway' : r < 0.32 ? 'sit' : r < 0.5 ? 'perch' : r < 0.62 ? 'crouch' : r < 0.78 ? 'doodle' : r < 0.92 ? 'walk' : 'stand');
   }, 12000);
 
   function nextWalk() {
@@ -657,5 +692,5 @@
     if (!first || calm) return;
     const t = setInterval(() => { if (cg()) { clearInterval(t); setTimeout(() => { try { localStorage.setItem('cg-scare-day', day); } catch (e) {} scare(); }, 2200); } }, 400);
   })();
-  window.__cgExtras = { scare, perch, endPerch, sleep, wake, walk, stopWalk, act, throwBall };
+  window.__cgExtras = { scare, perch, endPerch, sleep, wake, walk, stopWalk, act, throwBall, doodle };
 })();
