@@ -467,13 +467,13 @@
   (function loop() { setTimeout(() => { breeze(); loop(); }, 3000 + Math.random() * 3500); })();
   const hookPoll = setInterval(() => { if (cg()) { clearInterval(hookPoll); hook(); } }, 500);
   /* perch: she sits on the top edge of a page card with her lower legs hanging down in front and swinging (sprite layers from the GPT art) */
-  const PM = { w: 376, h: 560, seat: 355.8, pivL: [169.9, 366.1], pivR: [227.7, 366.1] };
+  const PM = { w: 378, h: 559, seat: 347.1, pivL: [164.7, 369.4], pivR: [235.9, 369.4] };
   let perched = false, perchCard = null, perchT = 0, perchRaf = 0, pK = 1;
   const pw = document.createElement('div');
   pw.id = 'cgPerch'; pw.hidden = true; pw.setAttribute('aria-label', '貓娘坐在方框邊緣，點她下來');
   const pImgs = {};
   ['base', 'legL', 'legR'].forEach((n) => {
-    const im = new Image(); im.src = `catgirl/perch/${n}.webp?v=1`; im.draggable = false; im.alt = '';
+    const im = new Image(); im.src = `catgirl/perch/${n}.webp?v=2`; im.draggable = false; im.alt = '';
     im.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none';
     pw.appendChild(im); pImgs[n] = im;
   });
@@ -512,11 +512,21 @@
       return r.width > 200 && r.top > 120 && r.top < ground - 90;
     });
     if (!cards.length) return false;
-    perchCard = cards[Math.floor(Math.random() * cards.length)];
     pw.style.width = PM.w * pK + 'px'; pw.style.height = H + 'px';
-    const cr = perchCard.getBoundingClientRect(), pwid = PM.w * pK;
-    const wantX = Math.min(cx - pwid / 2, cr.right - pwid - 24); /* near her corner, but fully on the card's top edge */
-    pw.style.left = Math.max(cr.left + 12, Math.min(innerWidth - pwid - 4, wantX)) + 'px';
+    const pwid = PM.w * pK, ctl = [...document.querySelectorAll('button,a,input,select,textarea,summary')].filter((e) => !box.contains(e) && e.offsetParent).map((e) => e.getBoundingClientRect());
+    /* choose the card (and spot on its edge) where she would cover the fewest buttons or fields */
+    let best = null;
+    cards.forEach((c) => {
+      const r = c.getBoundingClientRect();
+      const wx = Math.max(r.left + 12, Math.min(innerWidth - pwid - 4, Math.min(cx - pwid / 2, r.right - pwid - 24)));
+      const sx0 = wx + pwid * 0.2, sx1 = wx + pwid * 0.8, sy0 = r.top - PM.seat * pK, sy1 = sy0 + H;
+      const hit = ctl.filter((q) => q.right > sx0 && q.left < sx1 && q.bottom > sy0 && q.top < sy1).length;
+      const score = hit + Math.random() * 0.5;
+      if (!best || score < best.score) best = { c, wx, score };
+    });
+    perchCard = best.c;
+    const cr = perchCard.getBoundingClientRect();
+    pw.style.left = best.wx + 'px';
     ['legL', 'legR'].forEach((n) => { const pv = n === 'legL' ? PM.pivL : PM.pivR; pImgs[n].style.transformOrigin = `${pv[0] * pK}px ${pv[1] * pK}px`; });
     perched = true; pw.hidden = false; perchTrack();
     box.classList.add('perching');
