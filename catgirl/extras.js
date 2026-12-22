@@ -3,10 +3,11 @@
 (function () {
   const box = document.getElementById('cg'), panel = document.getElementById('cgPanel');
   if (!box || !panel) return;
+  if (window.__cgExtrasLoaded) return; window.__cgExtrasLoaded = true; /* never run two copies of this script */
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const SLEEP_AFTER = 3 * 60000;
   const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/sleep/sleep_0${i}.webp?v=4`);
-  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp?v=6`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
+  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp?v=7`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
   WFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
   const RFRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/run/run_0${i}.webp?v=4`);
   RFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
@@ -90,7 +91,7 @@
   }
   const touch2 = () => { lastAct = Date.now(); };
   function sleep() {
-    if (state !== 'awake' || closed() || !cg() || window.__cgMusic) return;
+    if (state !== 'awake' || closed() || !cg() || window.__cgMusic || scaring || doodling || window.__cgWaking) return;
     endPerch(); state = 'asleep'; window.__cgAsleep = true;
     frame = 0; clearInterval(sleepAnim);
     if (calm || !wEl.animate) { sleepImg.src = FRAMES[0]; sleepAnim = setInterval(() => { frame = (frame + 1) % FRAMES.length; sleepImg.src = FRAMES[frame]; }, 400); sleepImg.hidden = false; }
@@ -153,16 +154,16 @@
     if (state === 'walking') state = 'awake';
   }
   function walk(force) {
-    if (window.__cgMusic || window.__cgWaking || calm || state !== 'awake' || closed() || !cg() || document.hidden) return false;
+    if (window.__cgMusic || window.__cgWaking || perched || doodling || scaring || calm || state !== 'awake' || closed() || !cg() || document.hidden) return false;
     if ((!force && Date.now() - lastAct < 8000) || document.activeElement === document.getElementById('cgIn')) return false;
     const pr = panel.getBoundingClientRect();
     const startX = pr.left, dist = Math.min(innerWidth - pr.width - 30, 560);
     if (dist < 80) return false;
     wf = 0; walkImg.src = WFRAMES[0]; clearInterval(wAnim);
-    wAnim = setInterval(() => { wf = (wf + 1) % WFRAMES.length; walkImg.src = WFRAMES[wf]; }, 200);
+    wAnim = setInterval(() => { wf = (wf + 1) % WFRAMES.length; walkImg.src = WFRAMES[wf]; }, 225);
     state = 'walking';
     box.classList.add('walking');
-    const w = pr.width, SPEED = 158; /* px per second */
+    const w = pr.width, SPEED = 126; /* px per second; one 6-frame cycle (225 ms a frame) covers two steps of the 230 px sprite, ~170 px, so the planted foot does not slide */
     /* feet on the same ground line as the Live2D figure: the bottom edge of the panel */
     walkImg.style.bottom = Math.max(0, innerHeight - pr.bottom - 3) + 'px';
     walkImg.hidden = false; walkImg.style.left = '0px';
@@ -191,7 +192,8 @@
     wAnim = setInterval(() => { wf = (wf + 1) % list.length; walkImg.src = list[wf]; }, ms);
   }
   function throwBall(tx) {
-    if (calm) return false;
+    if (calm || window.__cgMusic || scaring) return false;
+    endPerch(); endDoodle();
     if (state === 'asleep') { wake(true); setTimeout(() => throwBall(tx), 700); return true; }
     if (state !== 'awake' || closed() || !cg() || document.hidden) return false;
     const pr = panel.getBoundingClientRect(), ground = pr.bottom;
@@ -202,7 +204,7 @@
     el.style.pointerEvents = 'auto'; el.style.cursor = 'grab'; el.style.touchAction = 'none'; el.style.userSelect = 'none';
     document.body.appendChild(el); ballEl = el;
     let held = false, hist = [], endStart = 0;
-    walkImg.style.height = 'min(185px,25vh)';
+    walkImg.style.height = 'min(167px,22.5vh)';
     walkImg.style.bottom = Math.max(0, innerHeight - ground - 3) + 'px';
     walkImg.hidden = false; walkImg.style.left = '0px';
     setFrames(RFRAMES, 85);
@@ -240,7 +242,7 @@
       if (phase === 'throw' || phase === 'chase' || (phase === 'end' && held)) {
         const hx = x + W * (dir > 0 ? 0.88 : 0.12), dx = bx - hx;
         if (Math.abs(dx) > 25) dir = dx > 0 ? 1 : -1;
-        const mv = Math.min(Math.abs(dx), 400 * dt);
+        const mv = Math.min(Math.abs(dx), 360 * dt);
         if (Math.abs(dx) > 18) x += (dx > 0 ? 1 : -1) * mv;
         if (phase === 'chase' && Math.abs(dx) < 34 && bh < 25 && now - lastBat > 450) {
           bats++; lastBat = now;
@@ -249,7 +251,7 @@
         }
       } else if (phase === 'end') {
         const hx = x + W * (dir > 0 ? 0.88 : 0.12), dx = bx - hx;
-        if (Math.abs(dx) > 25) { dir = dx > 0 ? 1 : -1; x += dir * Math.min(Math.abs(dx), 400 * dt); }
+        if (Math.abs(dx) > 25) { dir = dx > 0 ? 1 : -1; x += dir * Math.min(Math.abs(dx), 360 * dt); }
         if (!held && ((Math.abs(bvx) < 14 && bh === 0 && Math.abs(dx) < 40) || (endStart && now - endStart > 7000))) {
           if (endStart && now - endStart > 7000 && !endAt) { bvx = 0; bh = 0; bx = Math.max(170, Math.min(innerWidth - 60, x + W / 2)); }
           if (!endAt) {
@@ -259,7 +261,7 @@
           } else if (now - endAt > 5000 && !backMode) {
             backMode = true; phase = 'back';
             walkImg.style.height = ''; W = (walkImg.getBoundingClientRect().height || 256) * 433 / 433;
-            setFrames(WFRAMES, 200);
+            setFrames(WFRAMES, 225);
             const im = new Image(); im.onload = () => { W = (walkImg.getBoundingClientRect().height || 256) * im.naturalWidth / im.naturalHeight; };
             im.src = WFRAMES[0];
             walkImg.style.bottom = Math.max(0, innerHeight - ground - 3) + 'px';
@@ -269,7 +271,7 @@
       } else if (phase === 'back') {
         const target = startX - W / 2, dx = target - x;
         dir = dx > 0 ? 1 : -1;
-        x += dir * Math.min(Math.abs(dx), 158 * dt);
+        x += dir * Math.min(Math.abs(dx), 126 * dt);
         if (Math.abs(dx) < 4) {
           stopWalk();
           setTimeout(() => { if (state === 'awake') { if (Math.random() < 0.45) sleep(); else act('sit'); } }, 600);
@@ -510,7 +512,7 @@
   window.addEventListener('resize', perchTrack);
   function perch() {
     if (closed() || document.hidden) return false;
-    if (!barOK() || typing()) return false;
+    if (!barOK() || typing() || perched || doodling || scaring || window.__cgMusic || window.__cgWaking || state !== 'awake') return false;
     const H = Math.min(234, innerHeight * 0.324); pK = H / PM.h;
     pw.style.width = PM.w * pK + 'px'; pw.style.height = H + 'px';
     const pwid = PM.w * pK, fr = formEl.getBoundingClientRect();
@@ -539,10 +541,10 @@
     dT = setTimeout(() => { dEl.hidden = true; doodling = false; }, 320);
   }
   function doodle() {
-    if (doodling || state !== 'awake' || closed() || !cg() || document.hidden || calm || window.__cgMusic || window.__cgWaking || window.__cgScareBusy) return false;
+    if (doodling || perched || scaring || state !== 'awake' || closed() || !cg() || document.hidden || calm || window.__cgMusic || window.__cgWaking || window.__cgScareBusy) return false;
     if (!dPre) { dPre = true; DF.forEach((u) => { const im = new Image(); im.src = u; }); }
     doodling = true; release();
-    const pr = panel.getBoundingClientRect(), H = Math.min(225, innerHeight * 0.324), Wd = H * 560 / 512;
+    const pr = panel.getBoundingClientRect(), H = Math.min(180, innerHeight * 0.259), Wd = H * 560 / 512;
     dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
     dEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd * 0.36)) + 'px';
     dEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
@@ -560,8 +562,17 @@
   window.addEventListener('pointerdown', endDoodle, { passive: true });
   window.addEventListener('cg-activity', endDoodle);
   function release() { holds.ParamSit.tgt = 0; holds.ParamBodyAngleY.tgt = 0; clearTimeout(holdT); if (perched) endPerch(); }
+  /* one animation at a time: stop everything that may be on screen (peek/jump, doodle, perch, walk, wake-up) */
+  function stopAll() {
+    if (scaring) { scAbort = true; [pkImg, jmp].forEach((e) => { try { e.getAnimations().forEach((a) => a.cancel()); } catch (x) {} }); }
+    endPerch(); endDoodle();
+    if (state === 'walking') stopWalk();
+    if (window.__cgWaking) { clearTimeout(wT); wEl.style.opacity = '0'; box.classList.remove('waking'); wEl.hidden = true; window.__cgWaking = false; }
+  }
+  window.__cgStopAll = stopAll;
   function act(name) {
     if (!cg()) return;
+    if (name !== 'sleep') stopAll();
     if (name === 'sleep') { sleep(); return; }
     if (state === 'asleep') wake(true); /* she was told to do something: get up first instead of ignoring it */
     if (state === 'walking' && name === 'walk') return;
@@ -598,14 +609,15 @@
   setInterval(() => { if (state === 'awake' && Date.now() - lastAct > SLEEP_AFTER) sleep(); }, 10000);
   setTimeout(() => { FRAMES.forEach((f) => { const i = new Image(); i.src = f; }); }, 15000);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state === 'walking') stopWalk();
+    if (document.hidden) stopAll();
     if (!document.hidden && state === 'asleep') dreamNow(); /* came back to the tab while she's dozing: a sleep-talk line */
   });
 
   /* entrance: she peeks over the top edge of a page card (ears, then eyes, glance, blink, startle, ducks), pauses, then jumps out
      from behind the card, lands next to her usual spot and giggles. Frames: P1-4 (peek), J1-6 (crouch, rise, apex "wa!", fall, land, giggle). */
   const PK = [1, 2, 3, 4].map((i) => `catgirl/dance/P${i}.webp?v=1`), JF = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/J${i}.webp?v=1`);
-  const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+  let scAbort = false, clipEl = null, trackFn = null;
+  const sleepMs = (ms) => new Promise((r, j) => setTimeout(() => (scAbort ? j('abort') : r()), ms));
   let scaring = false, scPre = false;
   function preScare() { if (scPre) return; scPre = true; PK.concat(JF).forEach((u) => { const im = new Image(); im.src = u; }); }
   setTimeout(preScare, 3000);
@@ -617,12 +629,12 @@
   const st3 = document.createElement('style');
   st3.textContent = '#cg.scaring #cgCanvas{visibility:hidden}';
   document.head.appendChild(st3);
-  const anim = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards' }, o)).finished;
+  const anim = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards' }, o)).finished.then((v) => { if (scAbort) throw 'abort'; return v; });
   async function scare() {
-    if (typing() || scaring || window.__cgMusic || window.__cgWaking || state !== 'awake' || closed() || !cg() || document.hidden || calm || !pkBox.animate) return false;
-    scaring = true; window.__cgScareBusy = true; release(); preScare();
+    if (typing() || scaring || doodling || window.__cgMusic || window.__cgWaking || state !== 'awake' || closed() || !cg() || document.hidden || calm || !pkBox.animate) return false;
+    scaring = true; scAbort = false; window.__cgScareBusy = true; release(); preScare();
     box.classList.add('scaring');
-    const done = () => { box.classList.remove('scaring'); pkBox.hidden = true; jmp.hidden = true; scaring = false; window.__cgScareBusy = false; touch(); };
+    const done = () => { if (trackFn) { window.removeEventListener('scroll', trackFn); trackFn = null; } if (clipEl) { clipEl.remove(); clipEl = null; } [pkImg, jmp].forEach((e) => { try { e.getAnimations().forEach((a) => a.cancel()); } catch (x) {} }); box.classList.remove('scaring'); pkBox.hidden = true; jmp.hidden = true; scaring = false; window.__cgScareBusy = false; touch(); };
     try {
       const pr = panel.getBoundingClientRect(), H = Math.min(270, innerHeight * 0.378), JW = H * 376 / 400;
       const destCx = Math.max(JW / 2 + 4, Math.min(innerWidth - JW / 2 - 4, pr.left + pr.width / 2)), destFeet = Math.min(innerHeight - 6, pr.bottom);
@@ -635,7 +647,7 @@
         cx = Math.min(cr.right - PW / 2 - 40, Math.max(cr.left + PW / 2 + 20, cr.left + cr.width * (0.3 + Math.random() * 0.45)));
         const track = () => { const r = card.getBoundingClientRect(); feet = r.top; pkBox.style.top = (r.top - PH) + 'px'; jmp.style.top = (r.top - H) + 'px'; return r.top > 90 && r.top < innerHeight + 10; };
         pkBox.style.width = PW + 'px'; pkBox.style.height = PH + 'px'; pkBox.style.left = (cx - PW / 2) + 'px'; track();
-        window.addEventListener('scroll', track, { passive: true });
+        trackFn = track; window.addEventListener('scroll', track, { passive: true });
         pkImg.src = PK[0]; pkImg.style.transform = 'translateY(100%)'; pkBox.hidden = false;
         const rise = (to, ms, ease) => anim(pkImg, [{ transform: pkImg.style.transform || 'translateY(100%)' }, { transform: `translateY(${to}%)` }], { duration: ms, easing: ease || 'ease-in-out' }).then(() => { pkImg.style.transform = `translateY(${to}%)`; });
         const set = (n) => { pkImg.src = PK[n]; };
@@ -646,7 +658,7 @@
         await sleepMs(500); set(1); await sleepMs(650); set(0); await sleepMs(350);
         set(2); await sleepMs(260); set(0); await sleepMs(450);   /* blink */
         set(3); await rise(100, 260, 'ease-in');                  /* startled, ducks away */
-        window.removeEventListener('scroll', track);
+        window.removeEventListener('scroll', track); trackFn = null;
         pkBox.hidden = true;
         if (!track()) { done(); return true; }
         await sleepMs(1000);
@@ -663,11 +675,11 @@
       if (card) {
         const clip = document.createElement('div'); clip.style.cssText = `position:fixed;z-index:23;overflow:hidden;pointer-events:none;left:${cx - JW}px;width:${JW * 2}px;top:${feet - H}px;height:${H}px`;
         const ci = document.createElement('img'); ci.src = JF[0]; ci.style.cssText = `position:absolute;left:${JW / 2}px;top:0;width:${JW}px;height:${H}px;transform:translateY(${H * 0.55}px)`;
-        clip.appendChild(ci); document.body.appendChild(clip);
+        clip.appendChild(ci); document.body.appendChild(clip); clipEl = clip;
         await anim(ci, [{ transform: `translateY(${H * 0.55}px)` }, { transform: `translateY(${H * 0.3}px)` }], { duration: 600, easing: 'ease-out' }); await sleepMs(350);   /* crouching, head above the edge */
         ci.src = JF[1];
         await anim(ci, [{ transform: `translateY(${H * 0.3}px)` }, { transform: 'translateY(0)' }], { duration: 260, easing: 'ease-in' });
-        clip.remove();
+        clip.remove(); clipEl = null;
       }
       jmp.hidden = false; jmp.src = JF[1];
       try { const a = new Audio('catgirl/ack/wa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1') setTimeout(() => a.play().catch(() => {}), 230); } catch (e) {}
@@ -675,7 +687,7 @@
       for (let k = 0; k <= N; k++) { const t = k / N, lift = -Math.min(H * 0.95, Math.max(0, (card ? feet : destFeet) - H - 12)) * 4 * t * (1 - t); kf.push({ transform: `translate(${fromX ? fromX * (1 - t) : dx * t}px,${(card ? dy * t : H * 0.2 * (1 - t) * 0) + lift}px)`, offset: t }); }
       const fl = jmp.animate(kf, { duration: T, easing: 'linear', fill: 'forwards' });
       [[0, 1], [0.3, 2], [0.62, 3]].forEach(([f, fr]) => setTimeout(() => { jmp.src = JF[fr]; }, T * f));
-      await fl.finished;
+      await fl.finished; if (scAbort) throw 'abort';
       jmp.src = JF[4];
       await sleepMs(500);
       jmp.src = JF[5];

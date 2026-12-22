@@ -3,6 +3,7 @@
 (function () {
   const cgEl = document.getElementById('cg');
   if (!cgEl) return;
+  if (window.__cgMusicLoaded) return; window.__cgMusicLoaded = true;
   const SONG = 'catgirl/songs/song.mp3', SONGINFO = 'catgirl/songs/song.json';
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const $ = (id) => document.getElementById(id);
