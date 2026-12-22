@@ -163,7 +163,7 @@
     wAnim = setInterval(() => { wf = (wf + 1) % WFRAMES.length; walkImg.src = WFRAMES[wf]; }, 225);
     state = 'walking';
     box.classList.add('walking');
-    const w = pr.width, SPEED = 126; /* px per second; one 6-frame cycle (225 ms a frame) covers two steps of the 230 px sprite, ~170 px, so the planted foot does not slide */
+    const w = pr.width, SPEED = 120; /* px per second; one 6-frame cycle (225 ms a frame) covers two steps of the 230 px sprite, ~170 px, so the planted foot does not slide */
     /* feet on the same ground line as the Live2D figure: the bottom edge of the panel */
     walkImg.style.bottom = Math.max(0, innerHeight - pr.bottom - 3) + 'px';
     walkImg.hidden = false; walkImg.style.left = '0px';
@@ -271,7 +271,7 @@
       } else if (phase === 'back') {
         const target = startX - W / 2, dx = target - x;
         dir = dx > 0 ? 1 : -1;
-        x += dir * Math.min(Math.abs(dx), 126 * dt);
+        x += dir * Math.min(Math.abs(dx), 120 * dt);
         if (Math.abs(dx) < 4) {
           stopWalk();
           setTimeout(() => { if (state === 'awake') { if (Math.random() < 0.45) sleep(); else act('sit'); } }, 600);
