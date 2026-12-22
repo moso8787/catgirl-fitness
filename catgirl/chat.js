@@ -193,6 +193,7 @@
   }
   bub.addEventListener('click', () => { bub.hidden = true; });
   /* tab in the background or window minimised: nothing from this page makes a sound; unfinished speech is dropped, not replayed */
+  Object.defineProperty(window, '__cgSpeaking', { get: () => speaking, configurable: true });
   const stopVoice = () => {
     sayId++;
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}

@@ -193,7 +193,7 @@
   }
   function throwBall(tx) {
     if (calm || window.__cgMusic || scaring) return false;
-    endPerch(); endDoodle();
+    endPerch(); endDoodle(); try { purrKill(); } catch (e) {}
     if (state === 'asleep') { wake(true); setTimeout(() => throwBall(tx), 700); return true; }
     if (state !== 'awake' || closed() || !cg() || document.hidden) return false;
     const pr = panel.getBoundingClientRect(), ground = pr.bottom;
@@ -339,9 +339,32 @@
   window.__cgFx = fx;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   let fxHooked = false, g = null, sayAt = {}, quietUntil = 0;
+  /* lines for touch play come from the brain (a batch per phase, cached; one used per interaction), with the fixed list as fallback */
+  const RQ = 'cg-react-', BRAINU = 'https://catgirl-brain.catgirl-brain.workers.dev';
+  const rLoad = (k) => { try { const v = JSON.parse(localStorage.getItem(RQ + k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const rSave = (k, v) => { try { localStorage.setItem(RQ + k, JSON.stringify(v.slice(-12))); } catch (e) {} };
+  const rBusy = {}, rUsed = [];
+  async function rRefill(k) {
+    let tk = ''; try { tk = localStorage.getItem('cg-brain-token') || ''; } catch (e) {}
+    if (!tk || rBusy[k]) return; rBusy[k] = true;
+    try {
+      const r = await fetch(BRAINU + '/react', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tk }, body: JSON.stringify({ phase: k, hour: new Date().getHours(), recent: rUsed.slice(-10) }) });
+      if (r.ok) { const d = await r.json(); if (Array.isArray(d.lines) && d.lines.length) rSave(k, rLoad(k).concat(d.lines)); }
+    } catch (e) {}
+    rBusy[k] = false;
+  }
+  const away = () => document.hidden || !document.hasFocus();
   const say2 = (kind, list, emo) => {
-    const n = performance.now(); if (n - (sayAt[kind] || 0) < 7000 || !window.__cgSay) return;
-    sayAt[kind] = n; window.__cgSay(list[Math.floor(Math.random() * list.length)], emo, true);
+    const n = performance.now(); if (n - (sayAt[kind] || 0) < 12000 || !window.__cgSay) return;
+    sayAt[kind] = n;
+    let text = list[Math.floor(Math.random() * list.length)], e2 = emo;
+    const q = rLoad(kind);
+    if (q.length) { const it = q.shift(); rSave(kind, q); if (it && it.text) { text = it.text; e2 = it.emotion || emo; rUsed.push(text.slice(0, 12)); } }
+    if (q.length < 2) rRefill(kind);
+    /* voiced lines are capped per day so the free voice quota is not eaten by petting */
+    let silent = false;
+    try { const d = new Date().toDateString(), c = JSON.parse(localStorage.getItem('cg-react-n') || '{}'); const cnt = c.d === d ? c.n : 0; if (cnt >= 60) silent = true; else localStorage.setItem('cg-react-n', JSON.stringify({ d, n: cnt + 1 })); } catch (e) {}
+    window.__cgSay(text, e2, silent);
   };
   function hookFx() {
     if (fxHooked || !cg()) return; fxHooked = true;
@@ -368,11 +391,43 @@
     } catch (e) {}
     return null;
   }
+  /* sound effects for touch play: a synthesized purr (no audio file, nothing to license), plus short laugh / yelp clips in her own voice.
+     They follow the voice switch and volume slider, stay silent when the tab/window is away, and the purr ducks while she is talking. */
+  const sfxOk = () => { let v = false; try { v = localStorage.getItem('cg-voice') === '1'; } catch (e) {} return v && !away(); };
+  const sfxVol = () => { let v = 0.8; try { const x = parseFloat(localStorage.getItem('cg-vol')); if (x >= 0 && x <= 1) v = x; } catch (e) {} return v; };
+  const sfxClip = (name) => { if (!sfxOk()) return; try { const a = new Audio('catgirl/ack/' + name + '.mp3?v=1'); a.volume = sfxVol() * 0.9; a.play().catch(() => {}); } catch (e) {} };
+  let pAC = null, pNodes = null, pTick = 0;
+  function purrOn(on) {
+    if (on && sfxOk()) {
+      if (pNodes) { pNodes.want = 1; return; }
+      try {
+        pAC = pAC || new (window.AudioContext || window.webkitAudioContext)(); if (pAC.state === 'suspended') pAC.resume();
+        const sr = pAC.sampleRate, buf = pAC.createBuffer(1, sr * 2, sr), d = buf.getChannelData(0); let last = 0;
+        for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.04 * w) / 1.04; d[i] = last * 3.2; }   /* brown noise */
+        const src = pAC.createBufferSource(); src.buffer = buf; src.loop = true;
+        const lp = pAC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 230; lp.Q.value = 0.7;
+        const am = pAC.createGain(); am.gain.value = 0.5;
+        const lfo = pAC.createOscillator(); lfo.frequency.value = 24; const lg = pAC.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);   /* ~24 Hz pulses = the purr */
+        const master = pAC.createGain(); master.gain.value = 0;
+        src.connect(lp); lp.connect(am); am.connect(master); master.connect(pAC.destination); src.start(); lfo.start();
+        pNodes = { src, lfo, master, want: 1 };
+        pTick = setInterval(() => {
+          if (!pNodes) return;
+          const speaking = !!window.__cgSpeaking, tgt = (pNodes.want && sfxOk()) ? sfxVol() * (speaking ? 0.12 : 0.55) : 0;
+          pNodes.master.gain.setTargetAtTime(tgt, pAC.currentTime, 0.25);
+          if (!pNodes.want || !sfxOk()) { if (++pNodes.idle > 8) purrKill(); } else pNodes.idle = 0;
+        }, 120); pNodes.idle = 0;
+      } catch (e) { pNodes = null; }
+    } else if (pNodes) pNodes.want = 0;
+  }
+  function purrKill() { clearInterval(pTick); const n = pNodes; pNodes = null; if (!n) return; try { n.master.gain.setTargetAtTime(0, pAC.currentTime, 0.1); setTimeout(() => { try { n.src.stop(); n.lfo.stop(); n.master.disconnect(); } catch (e) {} }, 500); } catch (e) {} }
+  window.addEventListener('blur', () => setTimeout(() => { if (away()) purrKill(); }, 250));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) purrKill(); });
   function startGesture(kind) {
     g.kind = kind; g.active = true; g.t1 = performance.now();
     const c = cg();
-    if (kind === 'pat') { try { c.setExp('happy', 4000); } catch (e) {} say2('pat', ['嘿嘿～好舒服…', '再摸一下嘛～', '喵～老大的手暖暖的。'], 'happy'); }
-    if (kind === 'tickle') { try { c.setExp('happy', 3000); } catch (e) {} say2('tickle', ['哈哈哈～癢癢啦！住手！', '噗哈哈～不要搔我腰啦！', '咿～好癢～哈哈哈！'], 'happy'); }
+    if (kind === 'pat') { purrOn(true); try { c.setExp('happy', 4000); } catch (e) {} say2('pat', ['嘿嘿～好舒服…', '再摸一下嘛～', '喵～老大的手暖暖的。'], 'happy'); }
+    if (kind === 'tickle') { sfxClip('laugh'); try { c.setExp('happy', 3000); } catch (e) {} say2('tickle', ['哈哈哈～癢癢啦！住手！', '噗哈哈～不要搔我腰啦！', '咿～好癢～哈哈哈！'], 'happy'); }
   }
   function tickGesture(now) {
     const t = now - g.t1, held = !!g.down;
@@ -401,7 +456,7 @@
       if (Math.abs(pull) > 0.55) {
         if (!g.shyT) g.shyT = now;
         if (now - g.shyT > 300 && !g.shy) {
-          g.shy = true; try { cg().setExp('shy', 3000); } catch (e) {}
+          g.shy = true; sfxClip('yelp'); try { cg().setExp('shy', 3000); } catch (e) {}
           say2('pull', ['呀！不要拉我的衣服啦～', '嗚…袖子要皺掉了…', '老大好壞～人家會害羞的！'], 'shy');
         }
         if (g.shy) fxSet('ParamCheek', 1, 6);
@@ -410,6 +465,7 @@
     }
   }
   function endGesture(k, jiggle) {
+    purrOn(false);
     fxRelease(k);
     if (jiggle) { try { cg().model.motion('Breeze', undefined, 2); } catch (e) {} }
     g = null;
@@ -425,6 +481,17 @@
             left: (e.clientX - r.left - b.x) / b.width < 0.5 };
       try { cvs.setPointerCapture(e.pointerId); } catch (_) {}
     });
+    /* the cursor turns into a hand over the head / tummy / sleeve zones (open hand = can play, closed hand while dragging); only when those touches really work */
+    const canPlay = () => state === 'awake' && cg() && !perched && !doodling && !scaring && !window.__cgMusic && !window.__cgWaking;
+    const hoverCur = (e) => {
+      if (g && g.down) { cvs.style.cursor = 'grabbing'; return; }
+      cvs.style.cursor = canPlay() && !g && zoneOf(e.clientX, e.clientY) ? 'grab' : '';
+    };
+    cvs.addEventListener('pointerleave', () => { if (!g || !g.down) cvs.style.cursor = ''; });
+    cvs.addEventListener('pointerup', () => { cvs.style.cursor = ''; });
+    cvs.addEventListener('pointercancel', () => { cvs.style.cursor = ''; });
+    cvs.addEventListener('pointerdown', (e) => { if (g && g.down) cvs.style.cursor = 'grabbing'; });
+    cvs.addEventListener('pointermove', hoverCur);
     cvs.addEventListener('pointermove', (e) => {
       if (!g || !g.down) return;
       const dx = e.clientX - g.lx, dy = e.clientY - g.ly, now = performance.now();
