@@ -648,7 +648,7 @@
       let cx = destCx, feet = destFeet, cr = null;
       if (card) {
         cr = card.getBoundingClientRect();
-        const PW = Math.max(68, Math.min(99, cr.width * 0.315)), PH = PW * 321 / 352;
+        const PW = Math.max(54, Math.min(79, cr.width * 0.252)), PH = PW * 321 / 352;
         cx = Math.min(cr.right - PW / 2 - 40, Math.max(cr.left + PW / 2 + 20, cr.left + cr.width * (0.3 + Math.random() * 0.45)));
         const track = () => { const r = card.getBoundingClientRect(); feet = r.top; pkBox.style.top = (r.top - PH) + 'px'; jmp.style.top = (r.top - H) + 'px'; return r.top > 90 && r.top < innerHeight + 10; };
         pkBox.style.width = PW + 'px'; pkBox.style.height = PH + 'px'; pkBox.style.left = (cx - PW / 2) + 'px'; track();
@@ -689,7 +689,7 @@
       jmp.hidden = false; jmp.src = JF[1];
       try { const a = new Audio('catgirl/ack/wa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1' && !document.hidden) setTimeout(() => a.play().catch(() => {}), 230); } catch (e) {}
       const N = 14, T = 1150, kf = [];
-      for (let k = 0; k <= N; k++) { const t = k / N, lift = -Math.min(H * 0.95, Math.max(0, (card ? feet : destFeet) - H - 12)) * 4 * t * (1 - t); kf.push({ transform: `translate(${fromX ? fromX * (1 - t) : dx * t}px,${(card ? dy * t : H * 0.2 * (1 - t) * 0) + lift}px)`, offset: t }); }
+      for (let k = 0; k <= N; k++) { const t = k / N, lift = -Math.min(H * 0.475, Math.max(0, (card ? feet : destFeet) - H - 12)) * 4 * t * (1 - t); kf.push({ transform: `translate(${fromX ? fromX * (1 - t) : dx * t}px,${(card ? dy * t : H * 0.2 * (1 - t) * 0) + lift}px)`, offset: t }); }
       const fl = jmp.animate(kf, { duration: T, easing: 'linear', fill: 'forwards' });
       [[0, 1], [0.3, 2], [0.62, 3]].forEach(([f, fr]) => setTimeout(() => { jmp.src = JF[fr]; }, T * f));
       await fl.finished; if (scAbort) throw 'abort';

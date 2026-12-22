@@ -283,6 +283,69 @@
   });
   ['pointerdown', 'keydown'].forEach((n) => window.addEventListener(n, () => { lastAct = Date.now(); }, { passive: true }));
 
+
+  /* she chats unprompted about every 30 s: cold jokes, silly limericks, and her own take on the real exercise / English progress.
+     The brain writes a batch at once (one AI call for ~12 lines); lines are used one by one, and voice is capped per day (text bubble only after that). */
+  const QK = 'cg-quips', QVOICE_CAP = 40;
+  const qLoad = () => { try { return JSON.parse(localStorage.getItem(QK) || '{}'); } catch (e) { return {}; } };
+  const qSave = (o) => { try { localStorage.setItem(QK, JSON.stringify(o)); } catch (e) {} };
+  const todayKey = () => new Date().toLocaleDateString('en-CA');
+  function sportSummary() {
+    let rows = []; try { rows = window.__cgRows ? window.__cgRows() : []; } catch (e) {}
+    if (!rows || !rows.length) return '';
+    const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    const wk = rows.filter((r) => r.date >= day(6)), today = todayKey();
+    const all = rows.map((r) => r.date).sort(), lastD = all[all.length - 1];
+    const ago = Math.round((new Date(today) - new Date(lastD)) / 864e5);
+    const mins = wk.reduce((a, r) => a + (+r.min || 0), 0);
+    const types = {}; wk.forEach((r) => { if (r.type) types[r.type] = (types[r.type] || 0) + 1; });
+    const spots = {}; rows.filter((r) => r.date >= day(13) && r.spot).forEach((r) => { spots[r.spot] = (spots[r.spot] || 0) + 1; });
+    return `最近 7 天運動 ${wk.length} 次共 ${mins} 分鐘` + (Object.keys(types).length ? '（' + Object.entries(types).map(([k, v]) => k + v + '次').join('、') + '）' : '') + `；今天${rows.some((r) => r.date === today) ? '已經有' : '還沒有'}運動紀錄；上次運動是 ${ago <= 0 ? '今天' : ago + ' 天前'}` + (Object.keys(spots).length ? `；近兩週有記錄的痠痛部位：${Object.keys(spots).join('、')}` : '') + `；總共 ${rows.length} 筆紀錄。`;
+  }
+  function englishSummary() {
+    try {
+      const ks = JSON.parse(localStorage.getItem('kidStat') || 'null'); if (!ks) return '';
+      const out = [];
+      Object.keys(ks).forEach((k) => {
+        const v = ks[k]; if (!v || !v.d) return;
+        const age = Math.round((new Date(todayKey()) - new Date(v.d)) / 864e5); if (age > 7) return;
+        out.push(`${k}：${age === 0 ? '今天' : age + ' 天前'}的資料——${v.ck ? '今天已簽到' : '今天還沒簽到'}，連續簽到 ${v.streak || 0} 天` + (v.dy ? `，今日任務 ${v.dy[0]}/${v.dy[1]}` : '') + (v.wk ? `，本週任務 ${v.wk[0]}/${v.wk[1]}` : '') + (v.mo ? `，本月任務 ${v.mo[0]}/${v.mo[1]}` : ''));
+      });
+      return out.join('；');
+    } catch (e) { return ''; }
+  }
+  let qFetching = false;
+  async function qRefill() {
+    if (qFetching || !tok()) return; qFetching = true;
+    try {
+      const q = qLoad(), recent = (q.said || []).slice(-12);
+      const r = await fetch(BRAIN + '/quips', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ sport: sportSummary(), english: englishSummary(), recent }) });
+      if (!r.ok) throw new Error('quips ' + r.status);
+      const items = ((await r.json()).items || []).filter((x) => x && x.text);
+      const cur = qLoad(); cur.items = (cur.items || []).concat(items).slice(-30); qSave(cur);
+    } catch (e) { /* try again later */ }
+    qFetching = false;
+  }
+  function qCan() {
+    if (!cg || !tok() || busy || document.hidden || window.__cgAsleep || window.__cgMusic || window.__cgScareBusy || window.__cgWaking) return false;
+    if (document.getElementById('cg').classList.contains('closed') || document.activeElement === inp || inp.value) return false;
+    if (speaking || typing || Date.now() - lastAct < 6000) return false;
+    return true;
+  }
+  function qTick() {
+    setTimeout(qTick, 22000 + Math.random() * 16000);
+    if (!qCan()) return;
+    const q = qLoad(); q.items = q.items || [];
+    if (q.items.length < 4) qRefill();
+    if (!q.items.length) return;
+    const it = q.items.shift(); q.said = (q.said || []).concat(it.text.slice(0, 30)).slice(-24);
+    const day = todayKey(); if (q.day !== day) { q.day = day; q.voiced = 0; }
+    const voiced = voice && q.voiced < QVOICE_CAP; if (voiced) q.voiced++;
+    qSave(q);
+    say(it.text, EMO.includes(it.emotion) ? it.emotion : 'happy', !voiced);
+  }
+  setTimeout(qTick, 20000);
+
   /* she occasionally speaks first: every ~5 min, if the viewer is active, up to 6 times per visit */
   setInterval(() => {
     if (!cg || (!sample && !tok()) || busy || document.hidden || asked >= 6 || window.__cgAsleep) return;
