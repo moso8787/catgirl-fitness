@@ -524,6 +524,7 @@
       const score = hit + Math.random() * 0.5;
       if (!best || score < best.score) best = { c, wx, score };
     });
+    if (!best || best.score >= 1) return false; /* every spot would cover a button or field: skip perching this time */
     perchCard = best.c;
     const cr = perchCard.getBoundingClientRect();
     pw.style.left = best.wx + 'px';
