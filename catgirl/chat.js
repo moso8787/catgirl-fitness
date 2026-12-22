@@ -117,7 +117,7 @@
     let p = (t.match(/[^。！？!?～…\n]+[。！？!?～…]*/g) || [t]).map((x) => x.trim()).filter(Boolean);
     const out = [];
     for (const x of p) { if (out.length && out[out.length - 1].replace(/[。！？!?～…]/g, '').length < 6) out[out.length - 1] += x; else out.push(x); }
-    while (out.length > 3) { const l = out.pop(); out[out.length - 1] += l; }
+    while (out.length > 1) { const l = out.pop(); out[out.length - 1] += l; }
     return out.length ? out : [t];
   }
   async function ttsUrl(text, emo) {
