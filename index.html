@@ -135,30 +135,9 @@ td.n{font-weight:500}.mt{color:var(--mut);font-size:13px;font-weight:400}
 @media(max-width:600px){.pt thead{display:none}.pt tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.pt td{border:0;padding:0}.pt td.wide{grid-column:1/-1}}
 .cUse{align-self:flex-start;margin-top:-2px}.paste{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:4px 12px 12px;margin-top:10px}.paste textarea{min-height:90px}
 @media (prefers-reduced-motion:no-preference){.bar i,.chart .c i{transition:height .4s,width .4s}}
-#cg{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
-#cg>*{pointer-events:auto}
-#cgPanel{width:230px;height:320px;position:relative}
-#cgCanvas{display:block;width:100%;height:100%;cursor:pointer}
-#cgStatus{position:absolute;inset:auto 0 40% 0;text-align:center;font-size:13px;color:var(--mut)}
-#cgChips{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:230px}
-#cgChips button{min-height:30px;padding:2px 8px;font-size:13px;border-radius:999px;background:rgba(16,26,44,.85)}
-#cgToggle{min-height:36px;padding:4px 12px;font-size:14px;border-radius:999px;background:rgba(16,26,44,.92)}
-#cgBubble{max-width:250px;background:#13223a;border:1px solid var(--cy);border-radius:14px;padding:8px 12px;font-size:14px;line-height:1.6;cursor:pointer;overflow-wrap:anywhere}
-#cgForm{display:flex;gap:4px;width:250px}
-#cgForm input{min-height:36px;padding:4px 10px;border-radius:999px;font-size:16px;flex:1;background:rgba(16,26,44,.92)}
-#cgForm button{min-height:36px;padding:2px 10px;font-size:14px;border-radius:999px;background:rgba(16,26,44,.92)}
-#cgForm button.pri{background:var(--cy);color:#05202a}
-#cg.closed #cgPanel,#cg.closed #cgChips,#cg.closed #cgBubble,#cg.closed #cgForm{display:none}
-#cgBubble[hidden],#cgForm[hidden]{display:none}
-#cgLog{width:250px;background:#13223a;border:1px solid var(--cy);border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.6}
-#cgLog[hidden]{display:none}
-#cgLog .lb{display:flex;gap:6px;margin-top:8px}
-#cgLog button{min-height:34px;padding:2px 12px;font-size:14px;border-radius:999px;background:rgba(16,26,44,.92)}
-#cgLog button.pri{background:var(--cy);color:#05202a}
-#cgLog small{color:var(--mut)}
-#cg.closed #cgLog{display:none}
-@media(max-width:760px){#cgPanel{width:150px;height:210px}#cgChips{max-width:170px}}
+
 </style>
+<link rel="stylesheet" href="catgirl/cg.css?v=1">
 </head>
 <body>
 <div class="wrap">
@@ -773,12 +752,12 @@ resetForm();render();renderPlanEd();
 <form id="cgForm" autocomplete="off"><input id="cgIn" type="text" maxlength="200" placeholder="跟貓娘說話…" aria-label="對貓娘說的話"><button type="submit" id="cgSend" class="pri">送出</button><button type="button" id="cgVoice" aria-pressed="false" aria-label="貓娘聲音">🔇</button></form>
 <button id="cgToggle" aria-expanded="true">🐱 貓娘</button>
 </div>
-<script src="catgirl/extras.js?v=36"></script>
+<script src="catgirl/extras.js?v=37"></script>
 <script src="lib/pixi.min.js"></script>
 <script src="lib/live2dcubismcore.min.js"></script>
 <script src="lib/cubism4.min.js"></script>
-<script src="catgirl/widget.js"></script>
-<script src="catgirl/chat.js?v=28"></script>
-<script src="catgirl/music.js?v=15"></script>
+<script src="catgirl/widget.js?v=2"></script>
+<script src="catgirl/chat.js?v=29"></script>
+<script src="catgirl/music.js?v=16"></script>
 </body>
 </html>
