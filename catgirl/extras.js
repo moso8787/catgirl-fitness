@@ -506,6 +506,7 @@
     const idle = Date.now() - lastAct;
     if (idle < 30000 || Math.random() > 0.6) return;
     const r = Math.random();
+    if (Math.random() < 0.07) { scare(); return; }
     act(r < 0.25 ? 'sway' : r < 0.4 ? 'sit' : r < 0.6 ? 'perch' : r < 0.75 ? 'crouch' : r < 0.9 ? 'walk' : 'stand');
   }, 12000);
 
@@ -524,5 +525,56 @@
     if (document.hidden && state === 'walking') stopWalk();
     if (!document.hidden && state === 'asleep') dreamNow(); /* came back to the tab while she's dozing: a sleep-talk line */
   });
-  window.__cgExtras = { perch, endPerch, sleep, wake, walk, stopWalk, act, throwBall };
+
+  /* jump-scare entrance: she leaps in from the right edge, lands with claws up, then covers a giggle */
+  const SC = [1, 2, 3].map((i) => `catgirl/scare/jump${i}.webp?v=1`);
+  SC.forEach((u) => { const im = new Image(); im.src = u; });
+  const sc = document.createElement('div');
+  sc.id = 'cgScare'; sc.hidden = true; sc.setAttribute('aria-hidden', 'true');
+  sc.style.cssText = 'position:fixed;z-index:23;pointer-events:none;will-change:transform,opacity';
+  const scI = SC.map((u) => { const im = document.createElement('img'); im.src = u; im.draggable = false; im.style.cssText = 'position:absolute;bottom:0;left:50%;height:100%;width:auto;transform:translateX(-50%);display:none;user-select:none'; sc.appendChild(im); return im; });
+  document.body.appendChild(sc);
+  const st3 = document.createElement('style');
+  st3.textContent = '#cg.scaring #cgCanvas{visibility:hidden}';
+  document.head.appendChild(st3);
+  let scaring = false;
+  const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+  const showF = (n) => scI.forEach((im, i) => { im.style.display = i === n ? 'block' : 'none'; });
+  async function scare() {
+    if (scaring || state !== 'awake' || closed() || !cg() || document.hidden || calm || !sc.animate) return false;
+    scaring = true; window.__cgScareBusy = true; release();
+    try {
+      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42);
+      const cx = Math.max(H * 0.4, Math.min(innerWidth - H * 0.4, pr.left + pr.width / 2));
+      sc.style.height = H + 'px'; sc.style.width = H * 0.9 + 'px';
+      sc.style.left = (cx - H * 0.45) + 'px'; sc.style.top = (Math.min(innerHeight - 8, pr.bottom) - H) + 'px';
+      showF(0); sc.hidden = false; sc.style.opacity = '0';
+      const away = innerWidth - cx + H;
+      await sleepMs(900); /* a short silence first, so the jump is a surprise */
+      box.classList.add('scaring');
+      try { const a = new Audio('catgirl/ack/wa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1') a.play().catch(() => {}); } catch (e) {}
+      const fly = sc.animate([
+        { transform: `translate(${away}px,${H * 0.35}px) rotate(14deg)`, opacity: 1, offset: 0 },
+        { transform: `translate(${away * 0.45}px,${-H * 0.55}px) rotate(5deg)`, opacity: 1, offset: 0.5 },
+        { transform: 'translate(0,0) rotate(0deg)', opacity: 1, offset: 1 },
+      ], { duration: 650, easing: 'cubic-bezier(.3,.6,.5,1)', fill: 'forwards' });
+      await fly.finished;
+      showF(1);
+      sc.animate([{ transform: 'translateY(0) scale(1,.94)' }, { transform: 'translateY(0) scale(1.03,1.03)' }, { transform: 'translateY(0) scale(1,1)' }], { duration: 260, fill: 'forwards' });
+      await sleepMs(1300);
+      showF(2);
+      sc.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-1.5deg)' }, { transform: 'rotate(1.5deg)' }, { transform: 'rotate(0deg)' }], { duration: 700, iterations: 2 });
+      await sleepMs(1500);
+    } catch (e) {}
+    box.classList.remove('scaring'); sc.hidden = true; scaring = false; window.__cgScareBusy = false; touch();
+    return true;
+  }
+  /* first visit of the day: the entrance; otherwise it happens once in a while */
+  (function () {
+    const day = new Date().toLocaleDateString('en-CA');
+    let first = false; try { first = localStorage.getItem('cg-scare-day') !== day; } catch (e) {}
+    if (!first || calm) return;
+    const t = setInterval(() => { if (cg()) { clearInterval(t); setTimeout(() => { try { localStorage.setItem('cg-scare-day', day); } catch (e) {} scare(); }, 2200); } }, 400);
+  })();
+  window.__cgExtras = { scare, perch, endPerch, sleep, wake, walk, stopWalk, act, throwBall };
 })();

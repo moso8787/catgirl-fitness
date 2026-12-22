@@ -64,8 +64,9 @@
       }
       im.coreModel.setParameterValueById('ParamMouthOpenY', v);
     });
-    setTimeout(() => { if (briefDue()) briefing(); else if (tok() || sample) ask('greet'); }, 6000);
-    setInterval(() => { if (briefDue() && !document.hidden) briefing(); }, 30000);
+    const go = () => { if (window.__cgScareBusy) { setTimeout(go, 1000); return; } if (briefDue()) briefing(); else if (tok() || sample) ask('greet'); };
+    setTimeout(go, 6000);
+    setInterval(() => { if (briefDue() && !document.hidden && !window.__cgScareBusy) briefing(); }, 30000);
   }, 400);
 
   /* morning briefing: ~6:00 Taiwan time (page open), or the first time the page is opened that morning (before noon) */
