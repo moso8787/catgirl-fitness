@@ -636,14 +636,14 @@
     box.classList.add('scaring');
     const done = () => { if (trackFn) { window.removeEventListener('scroll', trackFn); trackFn = null; } if (clipEl) { clipEl.remove(); clipEl = null; } [pkImg, jmp].forEach((e) => { try { e.getAnimations().forEach((a) => a.cancel()); } catch (x) {} }); box.classList.remove('scaring'); pkBox.hidden = true; jmp.hidden = true; scaring = false; window.__cgScareBusy = false; touch(); };
     try {
-      const pr = panel.getBoundingClientRect(), H = Math.min(270, innerHeight * 0.378), JW = H * 376 / 400;
+      const pr = panel.getBoundingClientRect(), H = Math.min(216, innerHeight * 0.302), JW = H * 376 / 400;
       const destCx = Math.max(JW / 2 + 4, Math.min(innerWidth - JW / 2 - 4, pr.left + pr.width / 2)), destFeet = Math.min(innerHeight - 6, pr.bottom);
       /* pick a card whose top edge is on screen */
       const card = barOK() ? formEl : null;
       let cx = destCx, feet = destFeet, cr = null;
       if (card) {
         cr = card.getBoundingClientRect();
-        const PW = Math.max(135, Math.min(198, cr.width * 0.63)), PH = PW * 321 / 352;
+        const PW = Math.max(68, Math.min(99, cr.width * 0.315)), PH = PW * 321 / 352;
         cx = Math.min(cr.right - PW / 2 - 40, Math.max(cr.left + PW / 2 + 20, cr.left + cr.width * (0.3 + Math.random() * 0.45)));
         const track = () => { const r = card.getBoundingClientRect(); feet = r.top; pkBox.style.top = (r.top - PH) + 'px'; jmp.style.top = (r.top - H) + 'px'; return r.top > 90 && r.top < innerHeight + 10; };
         pkBox.style.width = PW + 'px'; pkBox.style.height = PH + 'px'; pkBox.style.left = (cx - PW / 2) + 'px'; track();
