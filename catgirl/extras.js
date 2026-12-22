@@ -46,12 +46,52 @@
   const closed = () => box.classList.contains('closed');
   const cg = () => window.__catgirl;
 
+  /* lying-asleep sprite (breathing) and the wake-up sequence: curled up -> stretch -> standing, from the GPT art */
+  const WF = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `catgirl/dance/W${i}.webp?v=1`);
+  let wPre = false;
+  const wEl = document.createElement('img');
+  wEl.id = 'cgWake'; wEl.hidden = true; wEl.draggable = false; wEl.alt = '貓娘睡著了，點她叫醒';
+  wEl.style.cssText = 'position:fixed;z-index:22;user-select:none;will-change:transform,opacity;transition:opacity .25s;opacity:0';
+  document.body.appendChild(wEl);
+  const stW = document.createElement('style'); stW.textContent = '#cg.waking #cgCanvas{visibility:hidden}'; document.head.appendChild(stW);
+  let wBreath = null, wT = 0;
+  function placeW() {
+    const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42), Wd = H * 376 / 400;
+    wEl.style.height = H + 'px'; wEl.style.width = Wd + 'px';
+    wEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2)) + 'px';
+    wEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
+  }
+  window.addEventListener('resize', () => { if (!wEl.hidden) placeW(); });
+  function preW() { if (wPre) return; wPre = true; WF.forEach((u) => { const im = new Image(); im.src = u; }); }
+  setTimeout(preW, 4000);
+  function showLying() {
+    clearTimeout(wT); placeW(); wEl.src = WF[0]; wEl.hidden = false; wEl.style.pointerEvents = 'auto'; wEl.style.cursor = 'pointer';
+    requestAnimationFrame(() => { wEl.style.opacity = '1'; });
+    if (wBreath) wBreath.cancel();
+    wEl.style.transformOrigin = '50% 100%';
+    wBreath = wEl.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.012,1.03)' }, { transform: 'scale(1,1)' }], { duration: 3600, iterations: Infinity, easing: 'ease-in-out' });
+  }
+  wEl.addEventListener('click', () => { if (state === 'asleep') wake(); });
+  function playWake() {
+    if (wEl.hidden || calm) { wEl.hidden = true; return; }
+    preW(); window.__cgWaking = true; box.classList.add('waking');
+    if (wBreath) { wBreath.cancel(); wBreath = null; }
+    wEl.style.pointerEvents = 'none'; placeW();
+    const dur = [450, 550, 650, 950, 650, 1100, 650, 800]; let i = 1;
+    const step = () => {
+      if (i >= WF.length) { wEl.style.opacity = '0'; box.classList.remove('waking'); wT = setTimeout(() => { wEl.hidden = true; window.__cgWaking = false; touch2(); }, 260); return; }
+      wEl.src = WF[i]; wT = setTimeout(step, dur[i]); i++;
+    };
+    wT = setTimeout(step, dur[0]);
+  }
+  const touch2 = () => { lastAct = Date.now(); };
   function sleep() {
     if (state !== 'awake' || closed() || !cg() || window.__cgMusic) return;
     endPerch(); state = 'asleep'; window.__cgAsleep = true;
-    frame = 0; sleepImg.src = FRAMES[0]; clearInterval(sleepAnim);
-    sleepAnim = setInterval(() => { frame = (frame + 1) % FRAMES.length; sleepImg.src = FRAMES[frame]; }, 400);
-    sleepImg.hidden = false; box.classList.add('asleep');
+    frame = 0; clearInterval(sleepAnim);
+    if (calm || !wEl.animate) { sleepImg.src = FRAMES[0]; sleepAnim = setInterval(() => { frame = (frame + 1) % FRAMES.length; sleepImg.src = FRAMES[frame]; }, 400); sleepImg.hidden = false; }
+    else showLying();
+    box.classList.add('asleep');
     dreams = 0; scheduleDream();
   }
   let dreams = 0, dreamT = 0; const recent = [];
@@ -91,6 +131,7 @@
     if (state !== 'asleep') return;
     state = 'awake'; window.__cgAsleep = false; lastAct = Date.now();
     sleepImg.hidden = true; box.classList.remove('asleep'); clearTimeout(dreamT); clearInterval(sleepAnim);
+    playWake();
     try {
       if (!quiet && cg()) {
         if (Math.random() < 0.7) { cg().setExp('angry', 3000); if (window.__cgSay) window.__cgSay(['唔…吵醒人家了啦。', '哼，我正夢到好吃的耶！', '嗚…還想再睡一下…'][Math.floor(Math.random() * 3)], 'angry', true); }
@@ -108,7 +149,7 @@
     if (state === 'walking') state = 'awake';
   }
   function walk(force) {
-    if (window.__cgMusic || calm || state !== 'awake' || closed() || !cg() || document.hidden) return false;
+    if (window.__cgMusic || window.__cgWaking || calm || state !== 'awake' || closed() || !cg() || document.hidden) return false;
     if ((!force && Date.now() - lastAct < 8000) || document.activeElement === document.getElementById('cgIn')) return false;
     const pr = panel.getBoundingClientRect();
     const startX = pr.left, dist = Math.min(innerWidth - pr.width - 30, 560);
@@ -502,7 +543,7 @@
   window.__cgAct = act;
   /* when bored (nobody has touched the page for a while) she does something on her own */
   setInterval(() => {
-    if (state !== 'awake' || closed() || !cg() || document.hidden || calm || window.__cgMusic) return;
+    if (state !== 'awake' || closed() || !cg() || document.hidden || calm || window.__cgMusic || window.__cgWaking) return;
     const idle = Date.now() - lastAct;
     if (idle < 30000 || Math.random() > 0.6) return;
     const r = Math.random();
@@ -526,47 +567,87 @@
     if (!document.hidden && state === 'asleep') dreamNow(); /* came back to the tab while she's dozing: a sleep-talk line */
   });
 
-  /* jump-scare entrance: she leaps in from the right edge, lands with claws up, then covers a giggle */
-  const SC = [1, 2, 3].map((i) => `catgirl/scare/jump${i}.webp?v=1`);
-  SC.forEach((u) => { const im = new Image(); im.src = u; });
-  const sc = document.createElement('div');
-  sc.id = 'cgScare'; sc.hidden = true; sc.setAttribute('aria-hidden', 'true');
-  sc.style.cssText = 'position:fixed;z-index:23;pointer-events:none;will-change:transform,opacity';
-  const scI = SC.map((u) => { const im = document.createElement('img'); im.src = u; im.draggable = false; im.style.cssText = 'position:absolute;bottom:0;left:50%;height:100%;width:auto;transform:translateX(-50%);display:none;user-select:none'; sc.appendChild(im); return im; });
-  document.body.appendChild(sc);
+  /* entrance: she peeks over the top edge of a page card (ears, then eyes, glance, blink, startle, ducks), pauses, then jumps out
+     from behind the card, lands next to her usual spot and giggles. Frames: P1-4 (peek), J1-6 (crouch, rise, apex "wa!", fall, land, giggle). */
+  const PK = [1, 2, 3, 4].map((i) => `catgirl/dance/P${i}.webp?v=1`), JF = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/J${i}.webp?v=1`);
+  const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+  let scaring = false, scPre = false;
+  function preScare() { if (scPre) return; scPre = true; PK.concat(JF).forEach((u) => { const im = new Image(); im.src = u; }); }
+  setTimeout(preScare, 3000);
+  const mkEl = (id, css) => { const e = document.createElement(id === 'cgPk' ? 'div' : 'img'); e.id = id; e.hidden = true; e.setAttribute('aria-hidden', 'true'); e.style.cssText = css; document.body.appendChild(e); return e; };
+  const pkBox = mkEl('cgPk', 'position:fixed;z-index:23;overflow:hidden;pointer-events:none');
+  const pkImg = document.createElement('img'); pkImg.draggable = false; pkImg.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;user-select:none'; pkBox.appendChild(pkImg);
+  const jmp = mkEl('cgJump', 'position:fixed;z-index:23;pointer-events:none;user-select:none;will-change:transform');
+  jmp.draggable = false;
   const st3 = document.createElement('style');
   st3.textContent = '#cg.scaring #cgCanvas{visibility:hidden}';
   document.head.appendChild(st3);
-  let scaring = false;
-  const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
-  const showF = (n) => scI.forEach((im, i) => { im.style.display = i === n ? 'block' : 'none'; });
+  const anim = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards' }, o)).finished;
   async function scare() {
-    if (scaring || window.__cgMusic || state !== 'awake' || closed() || !cg() || document.hidden || calm || !sc.animate) return false;
-    scaring = true; window.__cgScareBusy = true; release();
+    if (scaring || window.__cgMusic || window.__cgWaking || state !== 'awake' || closed() || !cg() || document.hidden || calm || !pkBox.animate) return false;
+    scaring = true; window.__cgScareBusy = true; release(); preScare();
+    const done = () => { box.classList.remove('scaring'); pkBox.hidden = true; jmp.hidden = true; scaring = false; window.__cgScareBusy = false; touch(); };
     try {
-      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42);
-      const cx = Math.max(H * 0.4, Math.min(innerWidth - H * 0.4, pr.left + pr.width / 2));
-      sc.style.height = H + 'px'; sc.style.width = H * 0.9 + 'px';
-      sc.style.left = (cx - H * 0.45) + 'px'; sc.style.top = (Math.min(innerHeight - 8, pr.bottom) - H) + 'px';
-      showF(0); sc.hidden = false; sc.style.opacity = '0';
-      const away = innerWidth - cx + H;
-      await sleepMs(900); /* a short silence first, so the jump is a surprise */
+      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42), JW = H * 376 / 400;
+      const destCx = Math.max(JW / 2 + 4, Math.min(innerWidth - JW / 2 - 4, pr.left + pr.width / 2)), destFeet = Math.min(innerHeight - 6, pr.bottom);
+      /* pick a card whose top edge is on screen */
+      const cards = [...document.querySelectorAll('.card')].filter((c) => { const r = c.getBoundingClientRect(); return r.width > 260 && r.top > 170 && r.top < innerHeight - 170; });
+      const card = cards.length ? cards[Math.floor(Math.random() * cards.length)] : null;
+      let cx = destCx, feet = destFeet, cr = null;
+      if (card) {
+        cr = card.getBoundingClientRect();
+        const PW = Math.min(250, cr.width * 0.5), PH = PW * 321 / 352;
+        cx = Math.min(cr.right - PW / 2 - 40, Math.max(cr.left + PW / 2 + 20, cr.left + cr.width * (0.3 + Math.random() * 0.45)));
+        const track = () => { const r = card.getBoundingClientRect(); feet = r.top; pkBox.style.top = (r.top - PH) + 'px'; jmp.style.top = (r.top - H) + 'px'; return r.top > 90 && r.top < innerHeight - 40; };
+        pkBox.style.width = PW + 'px'; pkBox.style.height = PH + 'px'; pkBox.style.left = (cx - PW / 2) + 'px'; track();
+        window.addEventListener('scroll', track, { passive: true });
+        pkImg.src = PK[0]; pkImg.style.transform = 'translateY(100%)'; pkBox.hidden = false;
+        const rise = (to, ms, ease) => anim(pkImg, [{ transform: pkImg.style.transform || 'translateY(100%)' }, { transform: `translateY(${to}%)` }], { duration: ms, easing: ease || 'ease-in-out' }).then(() => { pkImg.style.transform = `translateY(${to}%)`; });
+        const set = (n) => { pkImg.src = PK[n]; };
+        await sleepMs(900);
+        await rise(76, 900); await sleepMs(700);       /* ear tips only */
+        await rise(92, 350); await sleepMs(350);       /* ducks back a little */
+        await rise(0, 1100);                           /* slowly up: hair and eyes */
+        await sleepMs(500); set(1); await sleepMs(650); set(0); await sleepMs(350);
+        set(2); await sleepMs(260); set(0); await sleepMs(450);   /* blink */
+        set(3); await rise(100, 260, 'ease-in');                  /* startled, ducks away */
+        window.removeEventListener('scroll', track);
+        pkBox.hidden = true;
+        if (!track()) { done(); return true; }
+        await sleepMs(1000);
+        /* jump out from behind the same card edge */
+        jmp.style.height = H + 'px'; jmp.style.width = JW + 'px'; jmp.style.left = (cx - JW / 2) + 'px'; jmp.style.top = (cr.top - H) + 'px';
+      } else {
+        jmp.style.height = H + 'px'; jmp.style.width = JW + 'px'; jmp.style.left = (destCx - JW / 2) + 'px'; jmp.style.top = (destFeet - H) + 'px';
+        cx = innerWidth + JW; await sleepMs(900);
+      }
+      /* the jump: frames 1-2 are clipped by the card edge (a box that ends at the card top), then she flies free */
       box.classList.add('scaring');
-      try { const a = new Audio('catgirl/ack/wa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1') a.play().catch(() => {}); } catch (e) {}
-      const fly = sc.animate([
-        { transform: `translate(${away}px,${H * 0.35}px) rotate(14deg)`, opacity: 1, offset: 0 },
-        { transform: `translate(${away * 0.45}px,${-H * 0.55}px) rotate(5deg)`, opacity: 1, offset: 0.5 },
-        { transform: 'translate(0,0) rotate(0deg)', opacity: 1, offset: 1 },
-      ], { duration: 650, easing: 'cubic-bezier(.3,.6,.5,1)', fill: 'forwards' });
-      await fly.finished;
-      showF(1);
-      sc.animate([{ transform: 'translateY(0) scale(1,.94)' }, { transform: 'translateY(0) scale(1.03,1.03)' }, { transform: 'translateY(0) scale(1,1)' }], { duration: 260, fill: 'forwards' });
-      await sleepMs(1300);
-      showF(2);
-      sc.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-1.5deg)' }, { transform: 'rotate(1.5deg)' }, { transform: 'rotate(0deg)' }], { duration: 700, iterations: 2 });
-      await sleepMs(1500);
+      jmp.src = JF[0];
+      const fromX = card ? 0 : innerWidth - destCx + JW / 2, dx = card ? destCx - cx : 0, dy = card ? destFeet - feet : 0;
+      if (card) {
+        const clip = document.createElement('div'); clip.style.cssText = `position:fixed;z-index:23;overflow:hidden;pointer-events:none;left:${cx - JW}px;width:${JW * 2}px;top:${feet - H}px;height:${H}px`;
+        const ci = document.createElement('img'); ci.src = JF[0]; ci.style.cssText = `position:absolute;left:${JW / 2}px;top:0;width:${JW}px;height:${H}px;transform:translateY(${H * 0.55}px)`;
+        clip.appendChild(ci); document.body.appendChild(clip);
+        await anim(ci, [{ transform: `translateY(${H * 0.55}px)` }, { transform: `translateY(${H * 0.3}px)` }], { duration: 600, easing: 'ease-out' }); await sleepMs(350);   /* crouching, head above the edge */
+        ci.src = JF[1];
+        await anim(ci, [{ transform: `translateY(${H * 0.3}px)` }, { transform: 'translateY(0)' }], { duration: 260, easing: 'ease-in' });
+        clip.remove();
+      }
+      jmp.hidden = false; jmp.src = JF[1];
+      try { const a = new Audio('catgirl/ack/wa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1') setTimeout(() => a.play().catch(() => {}), 230); } catch (e) {}
+      const N = 14, T = 1150, kf = [];
+      for (let k = 0; k <= N; k++) { const t = k / N, lift = -Math.min(H * 0.95, Math.max(0, (card ? feet : destFeet) - H - 12)) * 4 * t * (1 - t); kf.push({ transform: `translate(${fromX ? fromX * (1 - t) : dx * t}px,${(card ? dy * t : H * 0.2 * (1 - t) * 0) + lift}px)`, offset: t }); }
+      const fl = jmp.animate(kf, { duration: T, easing: 'linear', fill: 'forwards' });
+      [[0, 1], [0.3, 2], [0.62, 3]].forEach(([f, fr]) => setTimeout(() => { jmp.src = JF[fr]; }, T * f));
+      await fl.finished;
+      jmp.src = JF[4];
+      await sleepMs(500);
+      jmp.src = JF[5];
+      jmp.animate([{ transform: jmp.style.transform || 'none' }], { duration: 1 });
+      await sleepMs(1700);
     } catch (e) {}
-    box.classList.remove('scaring'); sc.hidden = true; scaring = false; window.__cgScareBusy = false; touch();
+    done();
     return true;
   }
   /* first visit of the day: the entrance; otherwise it happens once in a while */
