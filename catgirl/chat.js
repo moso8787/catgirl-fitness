@@ -212,7 +212,7 @@
   const nagKey = () => { try { const d = twNow().day, v = JSON.parse(localStorage.getItem('cg-nag') || '{}'); return v.day === d ? v.n : 0; } catch (e) { return 0; } };
   const nagBump = () => { try { localStorage.setItem('cg-nag', JSON.stringify({ day: twNow().day, n: nagKey() + 1 })); } catch (e) {} };
   /* the moment a message is sent she reacts (thinking bubble, head tilt, a short 'mm~' if voice is on) so the wait never feels like a freeze */
-  const ACKS = ['catgirl/ack/ack1.wav?v=1', 'catgirl/ack/ack1.wav?v=1', 'catgirl/ack/ack2.wav?v=1', 'catgirl/ack/ack3.wav?v=1'];
+  const ACKS = ['catgirl/ack/f1.mp3?v=1', 'catgirl/ack/f1.mp3?v=1', 'catgirl/ack/f2.mp3?v=1', 'catgirl/ack/f3.mp3?v=1'];
   function instantAck() {
     try {
       clearTimeout(fadeT); clearInterval(typeT); typing = false; bub.hidden = false; bub.textContent = '…';
@@ -286,7 +286,7 @@
 
   /* she chats unprompted about every 30 s: cold jokes, silly limericks, and her own take on the real exercise / English progress.
      The brain writes a batch at once (one AI call for ~12 lines); lines are used one by one, and voice is capped per day (text bubble only after that). */
-  const QK = 'cg-quips', QVOICE_CAP = 40;
+  const QK = 'cg-quips', QVOICE_CAP = 120;
   const qLoad = () => { try { return JSON.parse(localStorage.getItem(QK) || '{}'); } catch (e) { return {}; } };
   const qSave = (o) => { try { localStorage.setItem(QK, JSON.stringify(o)); } catch (e) {} };
   const todayKey = () => new Date().toLocaleDateString('en-CA');
@@ -372,7 +372,7 @@
     const day = todayKey(); if (q.day !== day) { q.day = day; q.voiced = 0; }
     const voiced = voice && q.voiced < QVOICE_CAP; if (voiced) q.voiced++;
     qSave(q);
-    ttsEngine = 'azure'; try { say(it.text, EMO.includes(it.emotion) ? it.emotion : 'happy', !voiced); } finally { ttsEngine = ''; }
+    try { say(it.text, EMO.includes(it.emotion) ? it.emotion : 'happy', !voiced); } finally {}
   }
   setTimeout(qTick, 20000);
 
