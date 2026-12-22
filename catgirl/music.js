@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id);
   let bpm = 110; try { const b = +localStorage.getItem('cg-bpm'); if (b >= 60 && b <= 200) bpm = b; } catch (e) {}
   let dancing = false, singing = false, ytPlaying = false, amp = 0, hooked = false;
-  let yt = null, ytReady = false, pendingLoad = null, song = null, actx = null, ana = null, abuf = null, lvl = 0;
+  let yt = null, ytReady = false, pendingLoad = null, song = null, actx = null, ana = null, fbuf = null, fastE = 0, slowE = 0, lvl = 0;
 
   const st = document.createElement('style');
   st.textContent =
@@ -66,10 +66,16 @@
         c.setParameterValueById('ParamArmL', 0.5 * amp * (0.5 + 0.5 * s)); c.setParameterValueById('ParamArmR', 0.5 * amp * (0.5 - 0.5 * s));
       }
       if (singing && ana) {
-        ana.getByteTimeDomainData(abuf);
-        let sum = 0; for (let i = 0; i < abuf.length; i++) { const d = (abuf[i] - 128) / 128; sum += d * d; }
-        lvl = lvl * 0.5 + Math.min(1, Math.sqrt(sum / abuf.length) * 6) * 0.5;
-        c.setParameterValueById('ParamMouthOpenY', lvl < 0.06 ? 0 : Math.min(1, 0.12 + lvl * 1.1));
+        /* the song has no separate vocal track: listen to the voice band only (300-3400 Hz) and open the mouth on pulses above its own recent average */
+        ana.getFloatFrequencyData(fbuf);
+        const hz = actx.sampleRate / ana.fftSize; let e = 0;
+        for (let i = Math.ceil(300 / hz); i < Math.min(fbuf.length, Math.floor(3400 / hz)); i++) { const a = Math.pow(10, fbuf[i] / 20); e += a * a; }
+        e = Math.sqrt(e);
+        fastE += (e - fastE) * 0.45; slowE += (e - slowE) * 0.02;
+        const ratio = fastE / Math.max(slowE, 0.002);
+        lvl = fastE < 0.004 ? 0 : Math.max(0, Math.min(1, (ratio - 0.7) * 1.6));
+        window.__cgLvl = lvl;
+        c.setParameterValueById('ParamMouthOpenY', lvl < 0.08 ? 0 : Math.min(1, 0.1 + lvl * 0.95));
       }
     });
   }
@@ -114,7 +120,7 @@
       if (!dancing || calm) return;
       const key = pickSet(), seq = DS[key], beat = 60000 / bpm, panel = document.getElementById('cgPanel');
       if (!panel || cgEl.classList.contains('closed')) { danceLoop(); return; }
-      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42), Wd = H * (WIDE[key] ? 357 : 308) / 395;
+      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42) * 0.9, Wd = H * (WIDE[key] ? 357 : 308) / 395;
       dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
       dEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2)) + 'px';
       dEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
@@ -207,7 +213,7 @@
       if (actx.state === 'suspended') await actx.resume();
       if (!sa) {
         sa = new Audio(SONG); sa.crossOrigin = 'anonymous';
-        const src = actx.createMediaElementSource(sa); ana = actx.createAnalyser(); ana.fftSize = 512; abuf = new Uint8Array(ana.fftSize);
+        const src = actx.createMediaElementSource(sa); ana = actx.createAnalyser(); ana.fftSize = 1024; ana.smoothingTimeConstant = 0.3; fbuf = new Float32Array(ana.frequencyBinCount); fastE = 0; slowE = 0;
         src.connect(ana); ana.connect(actx.destination);
         sa.addEventListener('ended', () => stopSong());
       }
