@@ -87,7 +87,7 @@
   }
   window.__cgBriefing = briefing;
 
-  let sayId = 0;
+  let sayId = 0, ttsEngine = ''; /* 'azure' for idle chatter, so the small daily Leda quota is kept for real conversation */
   function typeOut(text, per, prefix) {
     clearInterval(typeT); prefix = prefix || ''; bub.textContent = prefix;
     let i = 0; typing = true;
@@ -123,7 +123,7 @@
   }
   async function ttsUrl(text, emo) {
     try {
-      const r = await fetch(BRAIN + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, emotion: emo || 'neutral' }) });
+      const r = await fetch(BRAIN + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, emotion: emo || 'neutral', engine: ttsEngine || undefined }) });
       if (!r.ok) throw new Error('tts ' + r.status);
       return URL.createObjectURL(await r.blob());
     } catch (e) { return null; }
@@ -169,7 +169,7 @@
     try {
       if ('speechSynthesis' in window) speechSynthesis.cancel();
       if (tok()) {
-        const r = await fetch(BRAIN + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, emotion: emo || 'neutral' }) });
+        const r = await fetch(BRAIN + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, emotion: emo || 'neutral', engine: ttsEngine || undefined }) });
         if (!r.ok) throw new Error('tts ' + r.status);
         const url = URL.createObjectURL(await r.blob());
         const a = new Audio(url); a.volume = vol; audio = a; hookAnalyser(a);
@@ -314,6 +314,37 @@
       return out.join('；');
     } catch (e) { return ''; }
   }
+  /* no brain password on this device (or the AI is busy): fall back to built-in lines, still using the real progress numbers */
+  const LOCAL = [
+    ['什麼動物最愛運動？是「蟒蛇」，因為牠永遠在「蛇」展身體，噗！', 'happy'],
+    ['為什麼貓咪不玩線上遊戲？因為牠怕「被抓到」喵！', 'happy'],
+    ['什麼麵最沒力？是「泡麵」，因為牠一直在泡湯，哈哈！', 'happy'],
+    ['啞鈴對老大說：我只是個小角色，你卻一直舉我，嘿嘿～', 'star'],
+    ['小貓咪，喵喵喵／老大運動我加油／肌肉練好好，煩惱掰掰掰！', 'star'],
+    ['老大今天，水喝了沒？／再不喝水，變成魚乾喔！', 'happy'],
+    ['蹲一下，起來走一走／老大的背，謝謝你喔，噗～', 'shy'],
+    ['什麼車最愛撒嬌？是「貓特」車，因為一直在喵喵叫，哈哈！', 'happy'],
+    ['老大老大別發呆，伸個懶腰一起來，喵～', 'happy'],
+    ['魚說：我最討厭考試！因為每次都被「撈」出來，噗！', 'happy'],
+    ['坐太久會變成石頭喔老大，起來晃一晃好不好～', 'shy'],
+    ['打油詩一首：老大老大真厲害，運動完了吃布丁，喵！', 'star'],
+  ];
+  function localQuip() {
+    const pool = LOCAL.map((x) => ({ text: x[0], emotion: x[1] }));
+    try {
+      let rows = []; try { rows = window.__cgRows ? window.__cgRows() : []; } catch (e) {}
+      const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), today = todayKey();
+      if (rows && rows.length) {
+        const wk = rows.filter((r) => r.date >= day(6)), mins = wk.reduce((a, r) => a + (+r.min || 0), 0), did = rows.some((r) => r.date === today);
+        pool.push({ text: wk.length ? `老大最近 7 天運動了 ${wk.length} 次，共 ${mins} 分鐘，肌肉在偷偷開心喔！` : '老大最近 7 天一次都沒運動，沙發都要把你收編了啦！', emotion: wk.length ? 'star' : 'angry' });
+        pool.push({ text: did ? '今天已經有運動紀錄囉，老大好棒，獎勵你摸摸頭！' : '老大今天還沒運動耶，動一動啦，不然我要唱歌吵你了！', emotion: did ? 'happy' : 'shy' });
+      }
+      const ks = JSON.parse(localStorage.getItem('kidStat') || 'null');
+      if (ks) Object.keys(ks).forEach((k) => { const v = ks[k]; if (v && v.d === today) pool.push({ text: `${k}今天${v.ck ? '已經簽到' : '還沒簽到'}，連續 ${v.streak || 0} 天，英文要加油喔！`, emotion: v.ck ? 'happy' : 'shy' }); });
+    } catch (e) {}
+    const q = qLoad(), said = q.said || [], fresh = pool.filter((x) => said.indexOf(x.text.slice(0, 30)) < 0);
+    const list = fresh.length ? fresh : pool; return list[Math.floor(Math.random() * list.length)];
+  }
   let qFetching = false;
   async function qRefill() {
     if (qFetching || !tok()) return; qFetching = true;
@@ -327,7 +358,7 @@
     qFetching = false;
   }
   function qCan() {
-    if (!cg || !tok() || busy || document.hidden || window.__cgAsleep || window.__cgMusic || window.__cgScareBusy || window.__cgWaking) return false;
+    if (!cg || busy || document.hidden || window.__cgAsleep || window.__cgMusic || window.__cgScareBusy || window.__cgWaking) return false;
     if (document.getElementById('cg').classList.contains('closed') || document.activeElement === inp || inp.value) return false;
     if (speaking || typing || Date.now() - lastAct < 6000) return false;
     return true;
@@ -337,12 +368,11 @@
     if (!qCan()) return;
     const q = qLoad(); q.items = q.items || [];
     if (q.items.length < 4) qRefill();
-    if (!q.items.length) return;
-    const it = q.items.shift(); q.said = (q.said || []).concat(it.text.slice(0, 30)).slice(-24);
+    const it = q.items.length ? q.items.shift() : localQuip(); q.said = (q.said || []).concat(it.text.slice(0, 30)).slice(-24);
     const day = todayKey(); if (q.day !== day) { q.day = day; q.voiced = 0; }
     const voiced = voice && q.voiced < QVOICE_CAP; if (voiced) q.voiced++;
     qSave(q);
-    say(it.text, EMO.includes(it.emotion) ? it.emotion : 'happy', !voiced);
+    ttsEngine = 'azure'; try { say(it.text, EMO.includes(it.emotion) ? it.emotion : 'happy', !voiced); } finally { ttsEngine = ''; }
   }
   setTimeout(qTick, 20000);
 

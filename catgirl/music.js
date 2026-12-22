@@ -98,10 +98,31 @@
   dEl.style.cssText = 'position:fixed;z-index:22;pointer-events:none;user-select:none;will-change:transform,opacity;transition:opacity .22s';
   document.body.appendChild(dEl);
   const st2 = document.createElement('style'); st2.textContent = '#cg.dancing2 #cgCanvas{visibility:hidden}'; document.head.appendChild(st2);
+  /* concert spotlight: a soft cone from above her head and a pool of light at her feet, faded in and out with the sprite */
+  const spot = document.createElement('div');
+  spot.id = 'cgSpot'; spot.setAttribute('aria-hidden', 'true'); spot.hidden = true;
+  spot.innerHTML = '<i class="cone"></i><i class="pool"></i>';
+  document.body.appendChild(spot);
+  const stS = document.createElement('style');
+  stS.textContent = '#cgSpot{position:fixed;z-index:21;pointer-events:none;opacity:0;transition:opacity .5s}' +
+    '#cgSpot i{position:absolute;display:block}' +
+    '#cgSpot .cone{left:0;top:0;width:100%;height:100%;clip-path:polygon(41% 0,59% 0,100% 100%,0 100%);background:linear-gradient(to bottom,rgba(255,244,232,.46),rgba(255,226,236,.18) 55%,rgba(255,226,236,.06))}' +
+    '#cgSpot .pool{left:-4%;bottom:-3%;width:108%;height:12%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,240,230,.55),rgba(255,226,236,.22) 55%,rgba(255,226,236,0) 72%)}' +
+    '@keyframes cgSpotPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}' +
+    '#cgSpot.pulse{animation:cgSpotPulse 1s ease-in-out infinite}';
+  document.head.appendChild(stS);
+  function showSpot(left, top, Wd, H, beat) {
+    const sw = Wd * 1.45, sh = H * 1.12;
+    spot.style.width = sw + 'px'; spot.style.height = sh + 'px';
+    spot.style.left = Math.max(0, left + Wd / 2 - sw / 2) + 'px'; spot.style.top = (top - sh * 0.12) + 'px';
+    spot.classList.toggle('pulse', !calm); spot.style.animationDuration = (beat * 2) + 'ms';
+    spot.hidden = false; requestAnimationFrame(() => { spot.style.opacity = '1'; });
+  }
+  function hideSpot() { spot.style.opacity = '0'; setTimeout(() => { if (spot.style.opacity === '0') spot.hidden = true; }, 520); }
   function preloadDance() { if (dprel) return; dprel = true; Object.values(DS).forEach((a) => a.forEach((u) => { const im = new Image(); im.src = u; })); }
   function endSprite() {
     clearTimeout(dT); if (dAnim) { try { dAnim.cancel(); } catch (e) {} dAnim = null; }
-    dEl.style.opacity = '0';
+    dEl.style.opacity = '0'; hideSpot();
     setTimeout(() => { if (!dEl.style.opacity || dEl.style.opacity === '0') { dEl.hidden = true; } }, 240);
     cgEl.classList.remove('dancing2');
   }
@@ -127,6 +148,8 @@
       dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
       dEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2)) + 'px';
       dEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
+      dEl.style.filter = 'brightness(1.1) saturate(1.04)';
+      showSpot(parseFloat(dEl.style.left), parseFloat(dEl.style.top), Wd, H, beat);
       let i = 0, k = 0, n = singing ? 8 : 12, ci = 0, oi = 0, last = -1;
       const open = OPEN[key] || [], closed = [0, 1, 2, 3, 4, 5].filter((x) => open.indexOf(x) < 0);
       const step = () => {
