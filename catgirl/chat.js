@@ -66,7 +66,7 @@
     });
     const go = () => { if (window.__cgScareBusy) { setTimeout(go, 1000); return; } if (briefDue()) briefing(); else if (tok() || sample) ask('greet'); };
     setTimeout(go, 6000);
-    setInterval(() => { if (briefDue() && !document.hidden && !window.__cgScareBusy) briefing(); }, 30000);
+    setInterval(() => { if (briefDue() && !away() && !window.__cgScareBusy) briefing(); }, 30000);
   }, 400);
 
   /* morning briefing: ~6:00 Taiwan time (page open), or the first time the page is opened that morning (before noon) */
@@ -87,6 +87,8 @@
   }
   window.__cgBriefing = briefing;
 
+  /* 'away' = tab in background OR this window not focused (clicking into the embedded YouTube iframe keeps document.hasFocus() true) */
+  const away = () => document.hidden || !document.hasFocus();
   let sayId = 0, ttsEngine = ''; /* 'azure' for idle chatter, so the small daily Leda quota is kept for real conversation */
   function typeOut(text, per, prefix) {
     clearInterval(typeT); prefix = prefix || ''; bub.textContent = prefix;
@@ -102,13 +104,13 @@
     bub.hidden = false; bub.textContent = '';
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; speaking = false; }
     const begin = (per) => { if (cg && EMO.includes(emo)) cg.setExp(emo, 6000); typeOut(text, per); };
-    if (voice && !silent && tok() && !document.hidden) {
+    if (voice && !silent && tok() && !away()) {
       /* fetch the voice first, then show the text, expression and play together so subtitle, voice and motion stay in sync */
       typing = false; bub.textContent = '…';
       return speakChain(text, emo, my, begin);
     }
     begin(75);
-    if (voice && !silent && !document.hidden) speak(text, emo);
+    if (voice && !silent && !away()) speak(text, emo);
     return Promise.resolve(true);
   }
   window.__cgSay = (t, e, sl) => say(t, e, sl);
@@ -136,10 +138,10 @@
     if (my !== sayId) { free(); return false; }
     if (!first) { begin(75); free(); return true; } /* voice failed: just show the text */
     const playOne = (url, part, prefix, startCb) => new Promise((res) => {
-      if (document.hidden) { URL.revokeObjectURL(url); res(); return; }
+      if (away()) { URL.revokeObjectURL(url); res(); return; }
       const a = new Audio(url); a.volume = vol; audio = a; hookAnalyser(a);
       a.onended = a.onerror = () => { URL.revokeObjectURL(url); res(); };
-      a.play().then(() => { speaking = true; startCb(isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 : 0); }).catch(() => res());
+      a.play().then(() => { if (away()) { try { a.pause(); } catch (e) {} speaking = false; URL.revokeObjectURL(url); res(); return; } speaking = true; startCb(isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 : 0); }).catch(() => res());
     });
     const per = (ms, len) => (ms ? Math.max(40, Math.min(170, (ms * 0.92) / Math.max(1, len))) : 75);
     let shown = '';
@@ -165,13 +167,14 @@
     });
   }
   async function speak(text, emo) {
-    if (document.hidden) return 0;
+    if (away()) return 0;
     try {
       if ('speechSynthesis' in window) speechSynthesis.cancel();
       if (tok()) {
         const r = await fetch(BRAIN + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, emotion: emo || 'neutral', engine: ttsEngine || undefined }) });
         if (!r.ok) throw new Error('tts ' + r.status);
-        const url = URL.createObjectURL(await r.blob());
+        const blob = await r.blob(); if (away()) return 0;
+        const url = URL.createObjectURL(blob);
         const a = new Audio(url); a.volume = vol; audio = a; hookAnalyser(a);
         a.onplay = () => { speaking = true; };
         a.onended = a.onerror = () => { speaking = false; URL.revokeObjectURL(url); };
@@ -190,13 +193,14 @@
   }
   bub.addEventListener('click', () => { bub.hidden = true; });
   /* tab in the background or window minimised: nothing from this page makes a sound; unfinished speech is dropped, not replayed */
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) return;
+  const stopVoice = () => {
     sayId++;
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; }
     speaking = false;
-  });
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoice(); });
+  window.addEventListener('blur', () => setTimeout(() => { if (away()) stopVoice(); }, 250));
 
   function ctx() {
     let rows = [];
@@ -217,7 +221,7 @@
     try {
       clearTimeout(fadeT); clearInterval(typeT); typing = false; bub.hidden = false; bub.textContent = '…';
       if (cg) { try { cg.model.motion('Tilt', undefined, 1); } catch (e) {} }
-      if (voice && tok() && !window.__cgAsleep && !document.hidden) {
+      if (voice && tok() && !window.__cgAsleep && !away()) {
         if (audio) { try { audio.pause(); } catch (e) {} }
         const a = new Audio(ACKS[Math.floor(Math.random() * ACKS.length)]); a.volume = vol; audio = a; hookAnalyser(a);
         a.onended = a.onerror = () => { if (audio === a) speaking = false; };
@@ -358,7 +362,7 @@
     qFetching = false;
   }
   function qCan() {
-    if (!cg || busy || document.hidden || window.__cgAsleep || window.__cgMusic || window.__cgScareBusy || window.__cgWaking) return false;
+    if (!cg || busy || away() || window.__cgAsleep || window.__cgMusic || window.__cgScareBusy || window.__cgWaking) return false;
     if (document.getElementById('cg').classList.contains('closed') || document.activeElement === inp || inp.value) return false;
     if (speaking || typing || Date.now() - lastAct < 6000) return false;
     return true;
@@ -378,7 +382,7 @@
 
   /* she occasionally speaks first: every ~5 min, if the viewer is active, up to 6 times per visit */
   setInterval(() => {
-    if (!cg || (!sample && !tok()) || busy || document.hidden || asked >= 6 || window.__cgAsleep) return;
+    if (!cg || (!sample && !tok()) || busy || away() || asked >= 6 || window.__cgAsleep) return;
     if (document.getElementById('cg').classList.contains('closed')) return;
     if (Date.now() - lastAct > 10 * 60000) return;
     asked++; ask('ask');

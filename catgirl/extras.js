@@ -104,7 +104,7 @@
     clearTimeout(dreamT);
     if (state !== 'asleep' || dreams >= 6) return;
     dreamT = setTimeout(async () => {
-      if (state !== 'asleep' || document.hidden) { scheduleDream(); return; }
+      if (state !== 'asleep' || document.hidden || !document.hasFocus()) { scheduleDream(); return; }
       let tk = ''; try { tk = localStorage.getItem('cg-brain-token') || ''; } catch (e) {}
       let text = '';
       if (tk) {
@@ -687,7 +687,7 @@
         clip.remove(); clipEl = null;
       }
       jmp.hidden = false; jmp.src = JF[1];
-      try { const a = new Audio('catgirl/ack/fwa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1' && !document.hidden) setTimeout(() => a.play().catch(() => {}), 230); } catch (e) {}
+      try { const a = new Audio('catgirl/ack/fwa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1' && !document.hidden && document.hasFocus()) setTimeout(() => a.play().catch(() => {}), 230); } catch (e) {}
       const N = 14, T = 1150, kf = [];
       for (let k = 0; k <= N; k++) { const t = k / N, lift = -Math.min(H * 0.475, Math.max(0, (card ? feet : destFeet) - H - 12)) * 4 * t * (1 - t); kf.push({ transform: `translate(${fromX ? fromX * (1 - t) : dx * t}px,${(card ? dy * t : H * 0.2 * (1 - t) * 0) + lift}px)`, offset: t }); }
       const fl = jmp.animate(kf, { duration: T, easing: 'linear', fill: 'forwards' });
