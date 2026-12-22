@@ -30,7 +30,7 @@
     '#cgSleep[hidden]{display:none}' +
     '#cg.asleep #cgCanvas,#cg.walking #cgCanvas{visibility:hidden}' +
     (/[?&]debug\b/.test(location.search) ? '' : '#cgChips{display:none!important}') +
-    '#cgWalk{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));z-index:19;height:min(256px,34vh);width:auto;cursor:pointer;will-change:transform;user-select:none;-webkit-user-drag:none}';
+    '#cgWalk{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));z-index:19;height:min(230px,30.6vh);width:auto;cursor:pointer;will-change:transform;user-select:none;-webkit-user-drag:none}';
   document.head.appendChild(st);
 
   const sleepImg = document.createElement('img');
@@ -60,7 +60,7 @@
   const stW = document.createElement('style'); stW.textContent = '#cg.waking #cgCanvas{visibility:hidden}'; document.head.appendChild(stW);
   let wBreath = null, wT = 0;
   function placeW() {
-    const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42), Wd = H * 376 / 400;
+    const pr = panel.getBoundingClientRect(), H = Math.min(270, innerHeight * 0.378), Wd = H * 376 / 400;
     wEl.style.height = H + 'px'; wEl.style.width = Wd + 'px';
     wEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2)) + 'px';
     wEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
@@ -511,7 +511,7 @@
   function perch() {
     if (closed() || document.hidden) return false;
     if (!barOK() || typing()) return false;
-    const H = Math.min(260, innerHeight * 0.36); pK = H / PM.h;
+    const H = Math.min(234, innerHeight * 0.324); pK = H / PM.h;
     pw.style.width = PM.w * pK + 'px'; pw.style.height = H + 'px';
     const pwid = PM.w * pK, fr = formEl.getBoundingClientRect();
     perchCard = formEl;
@@ -542,7 +542,7 @@
     if (doodling || state !== 'awake' || closed() || !cg() || document.hidden || calm || window.__cgMusic || window.__cgWaking || window.__cgScareBusy) return false;
     if (!dPre) { dPre = true; DF.forEach((u) => { const im = new Image(); im.src = u; }); }
     doodling = true; release();
-    const pr = panel.getBoundingClientRect(), H = Math.min(250, innerHeight * 0.36), Wd = H * 560 / 512;
+    const pr = panel.getBoundingClientRect(), H = Math.min(225, innerHeight * 0.324), Wd = H * 560 / 512;
     dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
     dEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd * 0.36)) + 'px';
     dEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
@@ -624,14 +624,14 @@
     box.classList.add('scaring');
     const done = () => { box.classList.remove('scaring'); pkBox.hidden = true; jmp.hidden = true; scaring = false; window.__cgScareBusy = false; touch(); };
     try {
-      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42), JW = H * 376 / 400;
+      const pr = panel.getBoundingClientRect(), H = Math.min(270, innerHeight * 0.378), JW = H * 376 / 400;
       const destCx = Math.max(JW / 2 + 4, Math.min(innerWidth - JW / 2 - 4, pr.left + pr.width / 2)), destFeet = Math.min(innerHeight - 6, pr.bottom);
       /* pick a card whose top edge is on screen */
       const card = barOK() ? formEl : null;
       let cx = destCx, feet = destFeet, cr = null;
       if (card) {
         cr = card.getBoundingClientRect();
-        const PW = Math.max(150, Math.min(220, cr.width * 0.7)), PH = PW * 321 / 352;
+        const PW = Math.max(135, Math.min(198, cr.width * 0.63)), PH = PW * 321 / 352;
         cx = Math.min(cr.right - PW / 2 - 40, Math.max(cr.left + PW / 2 + 20, cr.left + cr.width * (0.3 + Math.random() * 0.45)));
         const track = () => { const r = card.getBoundingClientRect(); feet = r.top; pkBox.style.top = (r.top - PH) + 'px'; jmp.style.top = (r.top - H) + 'px'; return r.top > 90 && r.top < innerHeight + 10; };
         pkBox.style.width = PW + 'px'; pkBox.style.height = PH + 'px'; pkBox.style.left = (cx - PW / 2) + 'px'; track();
