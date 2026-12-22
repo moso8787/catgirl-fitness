@@ -321,13 +321,13 @@
     ['什麼麵最沒力？是「泡麵」，因為牠一直在泡湯，哈哈！', 'happy'],
     ['啞鈴對老大說：我只是個小角色，你卻一直舉我，嘿嘿～', 'star'],
     ['小貓咪，喵喵喵／老大運動我加油／肌肉練好好，煩惱掰掰掰！', 'star'],
-    ['老大今天，水喝了沒？／再不喝水，變成魚乾喔！', 'happy'],
+    ['老大今天，水喝了沒？／再不喝水，變成魚乾喔，だめ！', 'happy'],
     ['蹲一下，起來走一走／老大的背，謝謝你喔，噗～', 'shy'],
     ['什麼車最愛撒嬌？是「貓特」車，因為一直在喵喵叫，哈哈！', 'happy'],
-    ['老大老大別發呆，伸個懶腰一起來，喵～', 'happy'],
+    ['老大老大別發呆，伸個懶腰一起來，がんばって！', 'happy'],
     ['魚說：我最討厭考試！因為每次都被「撈」出來，噗！', 'happy'],
-    ['坐太久會變成石頭喔老大，起來晃一晃好不好～', 'shy'],
-    ['打油詩一首：老大老大真厲害，運動完了吃布丁，喵！', 'star'],
+    ['坐太久會變成石頭喔老大，起來晃一晃好不好，もう～', 'shy'],
+    ['打油詩一首：老大老大真厲害，運動完了吃布丁，やった！', 'star'],
   ];
   function localQuip() {
     const pool = LOCAL.map((x) => ({ text: x[0], emotion: x[1] }));
@@ -336,8 +336,8 @@
       const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), today = todayKey();
       if (rows && rows.length) {
         const wk = rows.filter((r) => r.date >= day(6)), mins = wk.reduce((a, r) => a + (+r.min || 0), 0), did = rows.some((r) => r.date === today);
-        pool.push({ text: wk.length ? `老大最近 7 天運動了 ${wk.length} 次，共 ${mins} 分鐘，肌肉在偷偷開心喔！` : '老大最近 7 天一次都沒運動，沙發都要把你收編了啦！', emotion: wk.length ? 'star' : 'angry' });
-        pool.push({ text: did ? '今天已經有運動紀錄囉，老大好棒，獎勵你摸摸頭！' : '老大今天還沒運動耶，動一動啦，不然我要唱歌吵你了！', emotion: did ? 'happy' : 'shy' });
+        pool.push({ text: wk.length ? `老大最近 7 天運動了 ${wk.length} 次，共 ${mins} 分鐘，すごい！肌肉在偷偷開心喔！` : '老大最近 7 天一次都沒運動，沙發都要把你收編了啦！', emotion: wk.length ? 'star' : 'angry' });
+        pool.push({ text: did ? '今天已經有運動紀錄囉，老大好棒，えへへ，獎勵你摸摸頭！' : '老大今天還沒運動耶，動一動啦，不然我要唱歌吵你了！', emotion: did ? 'happy' : 'shy' });
       }
       const ks = JSON.parse(localStorage.getItem('kidStat') || 'null');
       if (ks) Object.keys(ks).forEach((k) => { const v = ks[k]; if (v && v.d === today) pool.push({ text: `${k}今天${v.ck ? '已經簽到' : '還沒簽到'}，連續 ${v.streak || 0} 天，英文要加油喔！`, emotion: v.ck ? 'happy' : 'shy' }); });
