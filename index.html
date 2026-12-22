@@ -150,6 +150,13 @@ td.n{font-weight:500}.mt{color:var(--mut);font-size:13px;font-weight:400}
 #cgForm button.pri{background:var(--cy);color:#05202a}
 #cg.closed #cgPanel,#cg.closed #cgChips,#cg.closed #cgBubble,#cg.closed #cgForm{display:none}
 #cgBubble[hidden],#cgForm[hidden]{display:none}
+#cgLog{width:250px;background:#13223a;border:1px solid var(--cy);border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.6}
+#cgLog[hidden]{display:none}
+#cgLog .lb{display:flex;gap:6px;margin-top:8px}
+#cgLog button{min-height:34px;padding:2px 12px;font-size:14px;border-radius:999px;background:rgba(16,26,44,.92)}
+#cgLog button.pri{background:var(--cy);color:#05202a}
+#cgLog small{color:var(--mut)}
+#cg.closed #cgLog{display:none}
 @media(max-width:760px){#cgPanel{width:150px;height:210px}#cgChips{max-width:170px}}
 </style>
 </head>
@@ -243,7 +250,7 @@ td.n{font-weight:500}.mt{color:var(--mut);font-size:13px;font-weight:400}
 </div>
 <script>
 {
-const KG=[0,2.5,5,7.5,10,12.5];
+const KG=[0,2.5,5,7.5,10,12.5,15,17.5,20,22.5,25,30,35,40,45,50,55,60,65,70,80,90,100,120];
 const DEF={
 shoulder:[['站姿交替前平舉',5,'12 下',12],['站姿阿諾肩推',5,'15 下',15],['俯身飛鳥',5,'12 下',12],['站姿側平舉',5,'15 下',15],['俯身後束提拉',5,'10 下，頂峰停 3 秒',10],['站姿啞鈴提拉',5,'15 下',15]],
 back:[['俯身划船',7.5,'15 下',15],['直腿硬拉',7.5,'12 下',12],['俯身寬距提拉',7.5,'10 下',10],['單臂俯身划船',7.5,'每邊 8 下',8],['啞鈴仰臥上拉',7.5,'12 下',12,'both']],
@@ -360,6 +367,37 @@ $('save').addEventListener('click',async()=>{
   catch(err){$('fMsg').textContent=errTxt(err)}
   $('save').disabled=false;
 });
+
+/* the cat can ADD a record (never edit or delete an old one): she calls this only after the user confirmed the summary */
+const __catIds=new Set();
+window.__cgLogApi={
+  types:TL,str:STR,today:()=>ymd(new Date()),dow,
+  names:()=>Object.fromEntries(STR.map(t=>[t,plan[t].map(p=>p.n)])),
+  async add(d){
+    if(!db)throw new Error('現在連不到儲存空間，沒辦法存');
+    if(!d||!TL[d.type]||!/^\d{4}-\d\d-\d\d$/.test(d.date||''))throw new Error('內容不完整');
+    const o={date:d.date,type:d.type,min:Math.max(0,Math.round(+d.min||0)),pain:0,spot:'',note:String(d.note||'').slice(0,60),at:new Date().toISOString(),via:'cat'};
+    if(d.name)o.name=String(d.name).slice(0,30);
+    const its=Array.isArray(d.items)?d.items:[];
+    if(its.length){
+      if(!isStr(d.type))throw new Error('這種運動沒有重量和次數');
+      o.rounds=Math.min(10,Math.max(1,Math.round(+d.rounds||0)));
+      o.items=its.map(i=>{const kg=+i.kg;if(!(kg>=0)||!(+i.reps>0)||!i.n)throw new Error('動作內容不完整');if(!KG.includes(kg)){KG.push(kg);KG.sort((a,b)=>a-b)}return{n:String(i.n).slice(0,30),tgt:'',up:0,m:i.m==='both'?'both':'one',kg,reps:Math.round(+i.reps),done:true}});
+    }else if(!o.min)throw new Error('缺時間');
+    if(d.type==='cardio'||d.type==='walk'){if(+d.distance>0)o.dist=+d.distance;if(+d.hr>0)o.hr=+d.hr;if(d.type==='walk'&&+d.steps>0)o.steps=+d.steps}
+    const id=o.date+'-'+Math.random().toString(36).slice(2,8);
+    await saveDoc(id,o);
+    for(let k=0;k<40&&!rows.some(r=>r.id===id);k++)await new Promise(r=>setTimeout(r,100));
+    if(!rows.some(r=>r.id===id))throw new Error('沒有確認到存進去');
+    __catIds.add(id);return id;
+  },
+  async undo(id){
+    if(!__catIds.has(id))throw new Error('只能復原剛剛記的');
+    await db.collection('workouts').doc(id).delete();__catIds.delete(id);
+    for(let k=0;k<40&&rows.some(r=>r.id===id);k++)await new Promise(r=>setTimeout(r,100));
+    return !rows.some(r=>r.id===id);
+  }
+};
 
 /* inline editor for a saved record */
 function ieHTML(r){
@@ -729,6 +767,7 @@ resetForm();render();renderPlanEd();
 </script>
 <div id="cg" aria-label="貓娘">
 <div id="cgBubble" role="status" aria-live="polite" hidden></div>
+<div id="cgLog" role="group" aria-label="待確認的運動紀錄" hidden></div>
 <div id="cgPanel"><canvas id="cgCanvas" aria-label="貓娘，點她會有反應"></canvas><div id="cgStatus" role="status" hidden></div></div>
 <div id="cgChips"><button data-e="happy">開心</button><button data-e="shy">害羞</button><button data-e="angry">生氣</button><button data-e="star">星星眼</button><button data-e="sleepy">睏</button><button data-e="sit">坐下</button><button data-e="reset">恢復</button></div>
 <form id="cgForm" autocomplete="off"><input id="cgIn" type="text" maxlength="200" placeholder="跟貓娘說話…" aria-label="對貓娘說的話"><button type="submit" id="cgSend" class="pri">送出</button><button type="button" id="cgVoice" aria-pressed="false" aria-label="貓娘聲音">🔇</button></form>
@@ -739,7 +778,7 @@ resetForm();render();renderPlanEd();
 <script src="lib/live2dcubismcore.min.js"></script>
 <script src="lib/cubism4.min.js"></script>
 <script src="catgirl/widget.js"></script>
-<script src="catgirl/chat.js?v=25"></script>
+<script src="catgirl/chat.js?v=26"></script>
 <script src="catgirl/music.js?v=14"></script>
 </body>
 </html>
