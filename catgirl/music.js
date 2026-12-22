@@ -4,11 +4,18 @@
   const cgEl = document.getElementById('cg');
   if (!cgEl) return;
   if (window.__cgMusicLoaded) return; window.__cgMusicLoaded = true;
-  const SONG = 'catgirl/songs/song.mp3', SONGINFO = 'catgirl/songs/song.json';
+  /* her songs. 'calm' songs are slow and soft: gentler sway and light, lyrical sprites only, and never picked by "dance". */
+  const SB = 'catgirl/songs/';
+  const SONGS = [
+    { id: 'morning', title: '老大老大早安喵', file: 'song.mp3', info: 'song.json', re: /早安/ },
+    { id: 'workout', title: '老大動起來', file: 'workout.mp3', info: 'workout.json', re: /運動|動起來|健身|加油/ },
+    { id: 'night', title: '老大晚安喵', file: 'night.mp3', info: 'night.json', re: /晚安|睡/, calm: true },
+  ];
+  let curSong = SONGS[0];
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const $ = (id) => document.getElementById(id);
   let bpm = 110; try { const b = +localStorage.getItem('cg-bpm'); if (b >= 60 && b <= 200) bpm = b; } catch (e) {}
-  let dancing = false, singing = false, ytPlaying = false, amp = 0, hooked = false;
+  let dancing = false, singing = false, mood = 1, ytPlaying = false, amp = 0, hooked = false;
   let yt = null, ytReady = false, pendingLoad = null, song = null, actx = null, ana = null, fbuf = null, fastE = 0, slowE = 0, lvl = 0;
 
   const st = document.createElement('style');
@@ -17,7 +24,7 @@
     '#cgMusic{position:fixed;left:12px;bottom:98px;z-index:40;width:300px;max-width:calc(100vw - 24px);padding:10px;border-radius:14px;background:rgba(16,26,44,.96);border:1px solid rgba(120,180,255,.25);font-size:13px;display:none}' +
     '#cgMusic.on{display:block}#cgMusic .r{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}' +
     '#cgMusic input{flex:1;min-width:0;min-height:34px;padding:2px 10px;border-radius:999px;font-size:14px}' +
-    '#cgMusic button{min-height:34px;padding:2px 10px;border-radius:999px;font-size:13px}' +
+    '#cgMusic button{min-height:34px;padding:2px 10px;border-radius:999px;font-size:13px}#cgMusic select{flex:1;min-width:0;min-height:34px;padding:2px 10px;border-radius:999px;font-size:14px;background:rgba(16,26,44,.92);color:inherit;border:1px solid rgba(120,180,255,.25)}' +
     '#cgYT{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;display:none}#cgYT.on{display:block}#cgYT iframe{width:100%;height:100%;border:0}';
   document.head.appendChild(st);
   const btn = document.createElement('button');
@@ -27,7 +34,8 @@
   pan.innerHTML = '<div id="cgYT"><div id="cgYTp"></div></div>' +
     '<div class="r"><input id="cgYTin" type="text" placeholder="貼上 YouTube 歌曲或播放清單連結" aria-label="YouTube 連結"><button id="cgYTgo">播放</button></div>' +
     '<div class="r"><button id="cgTap">🥁 拍一下對節奏</button><span id="cgBpm"></span></div>' +
-    '<div class="r"><button id="cgSing">🎤 唱首歌</button><button id="cgMStop">⏹ 停止</button></div>';
+    '<div class="r"><select id="cgSongSel" aria-label="選歌"><option value="">🎲 輪流唱</option>' + SONGS.map((x) => `<option value="${x.id}">${x.title}</option>`).join('') + '</select></div>' +
+    '<div class="r"><button id="cgSing">🎤 唱這首</button><button id="cgMStop">⏹ 停止</button></div>';
   document.body.appendChild(btn); document.body.appendChild(pan);
   btn.addEventListener('click', () => pan.classList.toggle('on'));
   const bpmEl = pan.querySelector('#cgBpm');
@@ -60,11 +68,11 @@
       if (amp > 0.02 && !calm) {
         const ph = (now - t0) / 1000 * bpm / 60 * Math.PI; /* one half-sine per beat */
         const s = Math.sin(ph), b = Math.abs(Math.sin(ph)); /* s sways side to side every 2 beats, b bounces each beat */
-        const set = (id, v) => c.setParameterValueById(id, v * amp);
+        const set = (id, v) => c.setParameterValueById(id, v * amp * mood);
         set('ParamAngleZ', 6 * s); set('ParamBodyAngleZ', 5 * s); set('ParamBodyAngleX', 4 * Math.cos(ph));
         set('ParamAngleY', 4 * (b - 0.5)); set('ParamBodyAngleY', -5 * (1 - b));
-        set('ParamHop', Math.max(0, b - 0.15) * 0.55);
-        c.setParameterValueById('ParamArmL', 0.5 * amp * (0.5 + 0.5 * s)); c.setParameterValueById('ParamArmR', 0.5 * amp * (0.5 - 0.5 * s));
+        set('ParamHop', Math.max(0, b - 0.15) * 0.55 * (mood < 1 ? 0.4 : 1) / mood);
+        c.setParameterValueById('ParamArmL', 0.5 * amp * mood * (0.5 + 0.5 * s)); c.setParameterValueById('ParamArmR', 0.5 * amp * mood * (0.5 - 0.5 * s));
       }
       if (singing && ana) {
         /* the song has no separate vocal track: listen to the voice band only (300-3400 Hz) and open the mouth on pulses above its own recent average */
@@ -90,7 +98,7 @@
   const WIDE = { I: 1, L: 1, R: 1 }; /* these were cut with a wider window */
   const OPEN = { I: [1, 2, 3, 5], L: [1, 2, 3, 4], R: [1, 2, 3, 4] }; /* 0-based indexes with an open mouth */
   const ROT = ['C', 'A', 'B', 'I', 'C', 'A', 'B', 'L', 'C', 'A', 'B', 'R']; /* YouTube rotation */
-  const STYLE = { idol: 'I', lyric: 'L', rock: 'R' };
+  const STYLE = { idol: 'I', lyric: 'L', rock: 'R' }, DANCE3 = ['C', 'A', 'B'];
   let silentKey = null, silentT = 0;
   let dprel = false, dT = 0, dToggle = 0, dAnim = null, segs = null;
   const dEl = document.createElement('img');
@@ -115,8 +123,8 @@
     const cx = left + Wd / 2, sw = Math.max(Wd * 0.8, Math.min(Wd * 1.45, 2 * (innerWidth - cx - 6))), sh = H * 1.12; /* never wider than the room to the right edge, so it is not cut off */
     spot.style.width = sw + 'px'; spot.style.height = sh + 'px';
     spot.style.left = (cx - sw / 2) + 'px'; spot.style.top = (top - sh * 0.12) + 'px';
-    spot.classList.toggle('pulse', !calm); spot.style.animationDuration = (beat * 2) + 'ms';
-    spot.hidden = false; requestAnimationFrame(() => { spot.style.opacity = '1'; });
+    spot.classList.toggle('pulse', !calm && mood >= 1); spot.style.animationDuration = (beat * 2) + 'ms'; spot.dataset.o = mood < 1 ? '.6' : '1';
+    spot.hidden = false; requestAnimationFrame(() => { spot.style.opacity = spot.dataset.o || '1'; });
   }
   function hideSpot() { spot.style.opacity = '0'; setTimeout(() => { if (spot.style.opacity === '0') spot.hidden = true; }, 520); }
   function preloadDance() { if (dprel) return; dprel = true; Object.values(DS).forEach((a) => a.forEach((u) => { const im = new Image(); im.src = u; })); }
@@ -126,13 +134,14 @@
     setTimeout(() => { if (!dEl.style.opacity || dEl.style.opacity === '0') { dEl.hidden = true; } }, 240);
     cgEl.classList.remove('dancing2');
   }
-  function liveFor() { if (silentKey && !singing && !ytPlaying) return 350; return (singing ? 14000 + Math.random() * 10000 : 7000 + Math.random() * 6000); }
+  function liveFor() { if (silentKey && !singing && !ytPlaying) return 350; return (singing ? (mood < 1 ? 5000 + Math.random() * 4000 : 14000 + Math.random() * 10000) : 7000 + Math.random() * 6000); }
   /* which set to dance: while singing the song.json segments decide (idol / lyric / rock / dance); otherwise the rotation */
   function pickSet() {
     if (silentKey && !singing && !ytPlaying) return silentKey;
     if (singing && segs && segs.length) {
       const t = sa ? sa.currentTime : 0; let st = segs[0].style;
       segs.forEach((g) => { if (t >= g.from) st = g.style; });
+      if (st === 'dance') return DANCE3[dToggle++ % 3];
       if (STYLE[st]) return STYLE[st];
     }
     return singing ? 'I' : ROT[dToggle++ % ROT.length];
@@ -161,7 +170,7 @@
           if (f === last) f = (f + 1) % 6;
         } else f = i % 6;
         last = f; dEl.src = seq[f]; i++;
-        if (i === 1) { dEl.hidden = false; requestAnimationFrame(() => { dEl.style.opacity = '1'; }); cgEl.classList.add('dancing2'); dAnim = dEl.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-7px)' }, { transform: 'translateY(0)' }], { duration: beat, iterations: Infinity }); }
+        if (i === 1) { dEl.hidden = false; requestAnimationFrame(() => { dEl.style.opacity = '1'; }); cgEl.classList.add('dancing2'); dAnim = dEl.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${mood < 1 ? -3 : -7}px)` }, { transform: 'translateY(0)' }], { duration: mood < 1 ? beat * 2 : beat, iterations: Infinity }); }
         dT = setTimeout(step, beat);
       };
       dEl.style.opacity = '0'; step();
@@ -220,38 +229,66 @@
     if (!yt) { pendingLoad = p; loadYT(); } else if (ytReady) go(p); else pendingLoad = p;
   });
 
-  /* her own song */
-  let sa = null;
+  /* her own songs */
+  const sas = {}, infos = {};
+  let sa = null, rotI = 0; try { rotI = +localStorage.getItem('cg-song-i') || 0; } catch (e) {}
   function stopSong() {
     if (!singing) return;
     singing = false; try { sa.pause(); } catch (e) {}
+    mood = 1;
     if (!ytPlaying) setDancing(false);
   }
   function say(t, e) { try { window.__cgSay && window.__cgSay(t, e || 'happy', true); } catch (x) {} }
-  async function sing() {
-    if (singing) return true;
-    let ok = false; try { ok = (await fetch(SONG, { method: 'HEAD', cache: 'no-store' })).ok; } catch (e) {}
+  /* which song: an id / title text ("唱運動歌", "晚安歌") picks it; nothing named = take turns; "dance" never picks a calm song */
+  function pickSong(arg) {
+    if (arg && typeof arg === 'object' && arg.id) return arg;
+    if (typeof arg === 'string' && arg) {
+      const byId = SONGS.find((x) => x.id === arg); if (byId) return byId;
+      const t = SONGS.find((x) => arg.indexOf(x.title) >= 0) || [SONGS[2], SONGS[1], SONGS[0]].find((x) => x.re.test(arg));
+      if (t) return t;
+    }
+    const pool = (arg && arg.dance) ? SONGS.filter((x) => !x.calm) : SONGS;
+    rotI = (rotI + 1) % SONGS.length;
+    let t = SONGS[rotI]; if (!pool.includes(t)) t = pool[(rotI) % pool.length];
+    try { localStorage.setItem('cg-song-i', String(SONGS.indexOf(t))); } catch (e) {}
+    return t;
+  }
+  async function sing(arg) {
+    if (arg && typeof arg === 'object' && arg.target) arg = ''; /* click event */
+    const want = (typeof arg === 'string' && arg) || (arg && arg.id) ? pickSong(arg) : null;
+    if (singing && (!want || want === curSong)) return true;
+    if (singing) stopSong();
+    const sg = want || pickSong(arg);
+    let ok = false; try { ok = (await fetch(SB + sg.file, { method: 'HEAD', cache: 'no-store' })).ok; } catch (e) {}
     if (!ok) { say('我的歌還沒準備好喵，等老大把歌放進來我就唱給你聽～', 'shy'); return true; }
-    try { const j = await (await fetch(SONGINFO, { cache: 'no-store' })).json(); song = j; if (j && j.bpm >= 60 && j.bpm <= 200) { bpm = j.bpm; paintBpm(); } segs = (j && Array.isArray(j.segments)) ? j.segments.slice().sort((x, y) => x.from - y.from) : null; } catch (e) {}
     try {
+      if (!infos[sg.id]) infos[sg.id] = await (await fetch(SB + sg.info, { cache: 'no-store' })).json();
+      const j = infos[sg.id]; song = j;
+      if (j && j.bpm >= 60 && j.bpm <= 200) { bpm = j.bpm; paintBpm(); }
+      segs = (j && Array.isArray(j.segments)) ? j.segments.slice().sort((x, y) => x.from - y.from) : null;
+    } catch (e) { segs = null; }
+    try {
+      curSong = sg; mood = sg.calm ? 0.6 : 1;
       if (yt && ytPlaying) yt.pauseVideo();
       if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') await actx.resume();
-      if (!sa) {
-        sa = new Audio(SONG); sa.crossOrigin = 'anonymous';
-        const src = actx.createMediaElementSource(sa); ana = actx.createAnalyser(); ana.fftSize = 1024; ana.smoothingTimeConstant = 0.3; fbuf = new Float32Array(ana.frequencyBinCount); fastE = 0; slowE = 0;
-        src.connect(ana); ana.connect(actx.destination);
-        sa.addEventListener('ended', () => stopSong());
+      if (!ana) { ana = actx.createAnalyser(); ana.fftSize = 1024; ana.smoothingTimeConstant = 0.3; fbuf = new Float32Array(ana.frequencyBinCount); ana.connect(actx.destination); }
+      if (!sas[sg.id]) {
+        const el = new Audio(SB + sg.file); el.crossOrigin = 'anonymous';
+        actx.createMediaElementSource(el).connect(ana);
+        el.addEventListener('ended', () => { if (sa === el) stopSong(); });
+        sas[sg.id] = el;
       }
+      sa = sas[sg.id]; fastE = 0; slowE = 0;
       let v = 0.8; try { const x = parseFloat(localStorage.getItem('cg-vol')); if (x >= 0 && x <= 1) v = x; } catch (e) {}
       sa.volume = v; sa.currentTime = 0;
-      say('好喔，聽我唱～', 'star');
+      say(sg.calm ? `好喔，輕輕唱《${sg.title}》給你聽～` : `好喔，聽我唱《${sg.title}》～`, sg.calm ? 'shy' : 'star');
       await sa.play(); singing = true; setDancing(true);
-    } catch (e) { say('唱不出來喵，可能是瀏覽器擋住了聲音，再按一次看看。', 'shy'); }
+    } catch (e) { mood = 1; say('唱不出來喵，可能是瀏覽器擋住了聲音，再按一次看看。', 'shy'); }
     return true;
   }
   /* "跳舞": dance to whatever is playing; if nothing is, she plays her own song (dance sprites lead) */
-  function danceNow() { if (ytPlaying || singing) { setDancing(true); say('好喔～看我跳！', 'happy'); return true; } return sing(); }
+  function danceNow() { if (ytPlaying || singing) { setDancing(true); say('好喔～看我跳！', 'happy'); return true; } return sing({ dance: true }); }
   function stopAll() { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } setDancing(false); say('好～不跳了喵。', 'happy'); }
   /* a quiet, sound-free dance or 'singing' pose, played as an idle action (sprites only, no music) */
   function endSilent() { if (!silentKey) return; silentKey = null; clearTimeout(silentT); if (!singing && !ytPlaying) setDancing(false); }
@@ -279,6 +316,6 @@
   });
   window.__cgDanceNow = danceNow; window.__cgMusicStop = stopAll;
   window.__cgSing = sing; window.__cgDance = setDancing;
-  pan.querySelector('#cgSing').addEventListener('click', sing);
+  pan.querySelector('#cgSing').addEventListener('click', () => sing(pan.querySelector('#cgSongSel').value || undefined));
   pan.querySelector('#cgMStop').addEventListener('click', () => { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } setDancing(false); });
 })();

@@ -329,7 +329,7 @@
       const stopRe = /(不要|別|不用|先)(再)?(跳|唱)(舞|歌)?了?|停止(跳舞|唱歌|播放)|停下來|^[\s，。！!~]*停[\s。！!~啦喔喵了]*$|stop/i;
       if (stopRe.test(ut) && (window.__cgMusic || window.__cgMusicOn)) { window.__cgMusicStop && window.__cgMusicStop(); return; }
       if (/跳(一|個|支|首)?(支|個|首)?舞|來(一)?支舞|dance/i.test(ut) && !/(不要|別|不用)跳/.test(ut)) { window.__cgDanceNow ? window.__cgDanceNow() : window.__cgSing(); return; }
-      if (/唱(一|個)?(首|支)?歌|來(一)?首歌|sing/i.test(ut) && !/(不要|別|不用)唱/.test(ut)) { window.__cgSing(); return; }
+      if (/唱.{0,8}歌|來(一)?首歌|唱(老大|動起來|晚安|早安)|sing/i.test(ut) && !/(不要|別|不用)唱/.test(ut)) { window.__cgSing(ut); return; }
     }
     if (mode === 'user' && userText && await logFlow(userText)) return;
     if (mode !== 'user' && nagKey() >= 2) return;
