@@ -5,7 +5,7 @@
   if (!cgEl) return;
   if (window.__cgMusicLoaded) return; window.__cgMusicLoaded = true;
   /* her songs. 'calm' songs are slow and soft: gentler sway and light, lyrical sprites only, and never picked by "dance". */
-  const SB = 'catgirl/songs/';
+  const SB = (window.__CG_BASE||'')+'catgirl/songs/';
   const SONGS = [
     { id: 'morning', title: '老大老大早安喵', file: 'song.mp3', info: 'song.json', re: /早安/ },
     { id: 'workout', title: '老大動起來', file: 'workout.mp3', info: 'workout.json', re: /運動|動起來|健身|加油/ },
@@ -93,7 +93,7 @@
   /* picture dances (from the GPT art): now and then she swaps from the Live2D dance to a 6-frame sprite dance, changing frame on the beat.
      Sets: A/B/C = dances (everyday outfit), I = idol, L = lyrical, R = rock (the last three hold a microphone; L and R are the stage outfit).
      'open' lists the frames with an open mouth: while she sings her own song, loud passages pick those and quiet ones pick the closed frames. */
-  const mk = (k, v) => [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/${k}${i}.webp?v=${v}`);
+  const mk = (k, v) => [1, 2, 3, 4, 5, 6].map((i) => `${window.__CG_BASE||''}catgirl/dance/${k}${i}.webp?v=${v}`);
   const DS = { A: mk('A', 1), B: mk('B', 1), C: mk('C', 1), I: mk('I', 1), L: mk('L', 1), R: mk('R', 1) };
   const WIDE = { I: 1, L: 1, R: 1 }; /* these were cut with a wider window */
   const OPEN = { I: [1, 2, 3, 5], L: [1, 2, 3, 4], R: [1, 2, 3, 4] }; /* 0-based indexes with an open mouth */

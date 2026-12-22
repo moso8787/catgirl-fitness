@@ -5,11 +5,13 @@
   if (!box || !panel) return;
   if (window.__cgExtrasLoaded) return; window.__cgExtrasLoaded = true; /* never run two copies of this script */
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* per-page settings (set before this file loads by whoever embeds her, e.g. Home Assistant): { noScare, skip:['walk','perch',...] } */
+  const HOST = window.__CG_HOST || {}, SKIP = HOST.skip || [];
   const SLEEP_AFTER = 3 * 60000;
-  const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/sleep/sleep_0${i}.webp?v=4`);
-  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `catgirl/walk/walk_0${i}.webp?v=7`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
+  const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `${window.__CG_BASE||''}catgirl/sleep/sleep_0${i}.webp?v=4`);
+  const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `${window.__CG_BASE||''}catgirl/walk/walk_0${i}.webp?v=7`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
   WFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
-  const RFRAMES = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/run/run_0${i}.webp?v=4`);
+  const RFRAMES = [1, 2, 3, 4, 5, 6].map((i) => `${window.__CG_BASE||''}catgirl/run/run_0${i}.webp?v=4`);
   RFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
   let wf = 0, wAnim = 0, ballEl = null;
   let frame = 0, sleepAnim = 0;
@@ -52,7 +54,7 @@
   const cg = () => window.__catgirl;
 
   /* lying-asleep sprite (breathing) and the wake-up sequence: curled up -> stretch -> standing, from the GPT art */
-  const WF = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `catgirl/dance/W${i}.webp?v=1`);
+  const WF = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `${window.__CG_BASE||''}catgirl/dance/W${i}.webp?v=1`);
   let wPre = false;
   const wEl = document.createElement('img');
   wEl.id = 'cgWake'; wEl.hidden = true; wEl.draggable = false; wEl.alt = '貓娘睡著了，點她叫醒';
@@ -395,7 +397,7 @@
      They follow the voice switch and volume slider, stay silent when the tab/window is away, and the purr ducks while she is talking. */
   const sfxOk = () => { let v = false; try { v = localStorage.getItem('cg-voice') === '1'; } catch (e) {} return v && !away(); };
   const sfxVol = () => { let v = 0.8; try { const x = parseFloat(localStorage.getItem('cg-vol')); if (x >= 0 && x <= 1) v = x; } catch (e) {} return v; };
-  const sfxClip = (name) => { if (!sfxOk()) return; try { const a = new Audio('catgirl/ack/' + name + '.mp3?v=1'); a.volume = sfxVol() * 0.9; a.play().catch(() => {}); } catch (e) {} };
+  const sfxClip = (name) => { if (!sfxOk()) return; try { const a = new Audio((window.__CG_BASE||'')+'catgirl/ack/' + name + '.mp3?v=1'); a.volume = sfxVol() * 0.9; a.play().catch(() => {}); } catch (e) {} };
   let pAC = null, pNodes = null, pTick = 0;
   function purrOn(on) {
     if (on && sfxOk()) {
@@ -546,7 +548,7 @@
   pw.id = 'cgPerch'; pw.hidden = true; pw.setAttribute('aria-label', '貓娘坐在方框邊緣，點她下來');
   const pImgs = {};
   ['base', 'legL', 'legR'].forEach((n) => {
-    const im = new Image(); im.src = `catgirl/perch/${n}.webp?v=2`; im.draggable = false; im.alt = '';
+    const im = new Image(); im.src = `${window.__CG_BASE||''}catgirl/perch/${n}.webp?v=2`; im.draggable = false; im.alt = '';
     im.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none';
     pw.appendChild(im); pImgs[n] = im;
   });
@@ -595,7 +597,7 @@
     return true;
   }
   /* bored: she crouches and draws circles on the ground with one finger (D1-6 loop), then stands back up */
-  const DF = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/D${i}.webp?v=1`);
+  const DF = [1, 2, 3, 4, 5, 6].map((i) => `${window.__CG_BASE||''}catgirl/dance/D${i}.webp?v=1`);
   const dEl = document.createElement('img');
   dEl.id = 'cgDoodle'; dEl.hidden = true; dEl.draggable = false; dEl.setAttribute('aria-hidden', 'true');
   dEl.style.cssText = 'position:fixed;z-index:22;pointer-events:none;user-select:none;opacity:0;transition:opacity .3s';
@@ -658,13 +660,13 @@
      never the same one twice in a row. These do not reset the sleep timer. */
   let lastBusy = Date.now(), lastPick = '';
   const busyNow = () => perched || doodling || scaring || state !== 'awake' || window.__cgMusic || window.__cgWaking || holds.ParamSit.tgt > 0 || holds.ParamBodyAngleY.tgt < 0;
-  const AUTO = ['walk', 'sit', 'doodle', 'perch', 'sway', 'crouch', 'dance:A', 'dance:B', 'dance:C', 'sing:I', 'sing:L', 'sing:R'];
+  const AUTO = ['walk', 'sit', 'doodle', 'perch', 'sway', 'crouch', 'dance:A', 'dance:B', 'dance:C', 'sing:I', 'sing:L', 'sing:R'].filter((k) => SKIP.indexOf(k) < 0);
   setInterval(() => {
     const now = Date.now();
     if (document.hidden || calm || closed() || !cg() || busyNow() || typing()) { lastBusy = now; return; }
     if (now - lastAct < 10000 || now - lastBusy < 10000) return;
     lastBusy = now;
-    if (Math.random() < 0.05) { scare(); return; }
+    if (!HOST.noScare && Math.random() < 0.05) { scare(); return; }
     let pick; do { pick = AUTO[Math.floor(Math.random() * AUTO.length)]; } while (pick === lastPick);
     lastPick = pick;
     if (pick.indexOf(':') > 0) { if (!(window.__cgSilentDance && window.__cgSilentDance(pick.split(':')[1]))) act('sway'); }
@@ -687,7 +689,7 @@
 
   /* entrance: she peeks over the top edge of a page card (ears, then eyes, glance, blink, startle, ducks), pauses, then jumps out
      from behind the card, lands next to her usual spot and giggles. Frames: P1-4 (peek), J1-6 (crouch, rise, apex "wa!", fall, land, giggle). */
-  const PK = [1, 2, 3, 4].map((i) => `catgirl/dance/P${i}.webp?v=1`), JF = [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/J${i}.webp?v=1`);
+  const PK = [1, 2, 3, 4].map((i) => `${window.__CG_BASE||''}catgirl/dance/P${i}.webp?v=1`), JF = [1, 2, 3, 4, 5, 6].map((i) => `${window.__CG_BASE||''}catgirl/dance/J${i}.webp?v=1`);
   let scAbort = false, clipEl = null, trackFn = null;
   const sleepMs = (ms) => new Promise((r, j) => setTimeout(() => (scAbort ? j('abort') : r()), ms));
   let scaring = false, scPre = false;
@@ -754,7 +756,7 @@
         clip.remove(); clipEl = null;
       }
       jmp.hidden = false; jmp.src = JF[1];
-      try { const a = new Audio('catgirl/ack/fwa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1' && !document.hidden && document.hasFocus()) setTimeout(() => a.play().catch(() => {}), 230); } catch (e) {}
+      try { const a = new Audio((window.__CG_BASE||'')+'catgirl/ack/fwa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1' && !document.hidden && document.hasFocus()) setTimeout(() => a.play().catch(() => {}), 230); } catch (e) {}
       const N = 14, T = 1150, kf = [];
       for (let k = 0; k <= N; k++) { const t = k / N, lift = -Math.min(H * 0.2056, Math.max(0, (card ? feet : destFeet) - H - 12)) * 4 * t * (1 - t); kf.push({ transform: `translate(${fromX ? fromX * (1 - t) : dx * t}px,${(card ? dy * t : H * 0.2 * (1 - t) * 0) + lift}px)`, offset: t }); }
       const fl = jmp.animate(kf, { duration: T, easing: 'linear', fill: 'forwards' });
@@ -772,7 +774,7 @@
   }
   /* every page load: the entrance (peek, then jump out) covers the wait while the real her is still loading */
   (function () {
-    if (calm) return;
+    if (calm || HOST.noScare) return;
     const go = () => { if (document.hidden) { document.addEventListener('visibilitychange', go, { once: true }); return; } scare(true); };
     setTimeout(go, 150);
   })();

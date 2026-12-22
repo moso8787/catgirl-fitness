@@ -118,7 +118,7 @@
         view: cv, width: s.w, height: s.h, backgroundAlpha: 0, antialias: true,
         autoDensity: true, resolution: Math.min(window.devicePixelRatio || 1, 2),
       });
-      model = await PIXI.live2d.Live2DModel.from('catgirl/catgirl.model3.json', { autoInteract: false });
+      model = await PIXI.live2d.Live2DModel.from((window.__CG_BASE||'')+'catgirl/catgirl.model3.json', { autoInteract: false });
       app.stage.addChild(model);
       fit();
       status.hidden = true;

@@ -204,6 +204,7 @@
   window.addEventListener('blur', () => setTimeout(() => { if (away()) stopVoice(); }, 250));
 
   function ctx() {
+    if (window.__CG_HOST && window.__CG_HOST.noWorkout) return `你現在住在老大家 Home Assistant 智慧家居頁面的右下角。現在是 ${new Date().toLocaleString('zh-TW')}。這個頁面沒有運動紀錄，不要提運動紀錄，也不要催老大運動。`;
     let rows = [];
     try { rows = window.__cgRows ? window.__cgRows() : []; } catch (e) {}
     const since = new Date(Date.now() - 13 * 864e5).toISOString().slice(0, 10);
@@ -217,7 +218,7 @@
   const nagKey = () => { try { const d = twNow().day, v = JSON.parse(localStorage.getItem('cg-nag') || '{}'); return v.day === d ? v.n : 0; } catch (e) { return 0; } };
   const nagBump = () => { try { localStorage.setItem('cg-nag', JSON.stringify({ day: twNow().day, n: nagKey() + 1 })); } catch (e) {} };
   /* the moment a message is sent she reacts (thinking bubble, head tilt, a short 'mm~' if voice is on) so the wait never feels like a freeze */
-  const ACKS = ['catgirl/ack/f1.mp3?v=1', 'catgirl/ack/f1.mp3?v=1', 'catgirl/ack/f2.mp3?v=1', 'catgirl/ack/f3.mp3?v=1'];
+  const ACKS = [(window.__CG_BASE||'')+'catgirl/ack/f1.mp3?v=1', (window.__CG_BASE||'')+'catgirl/ack/f1.mp3?v=1', (window.__CG_BASE||'')+'catgirl/ack/f2.mp3?v=1', (window.__CG_BASE||'')+'catgirl/ack/f3.mp3?v=1'];
   function instantAck() {
     try {
       clearTimeout(fadeT); clearInterval(typeT); typing = false; bub.hidden = false; bub.textContent = '…';
