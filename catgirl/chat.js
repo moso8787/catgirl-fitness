@@ -229,6 +229,98 @@
       }
     } catch (e) {}
   }
+
+  /* ---- she can add a workout record: parse -> ask what's missing (never guess) -> show a summary card -> save only after the user confirms -> undo ---- */
+  let pend = null, undoT = 0;
+  const logCard = () => $('cgLog');
+  const LOGRE = /記|紀錄|做了|練了|跑了|走了|公斤|kg|分鐘|分|組|下|核心|伸展|棒式|平板|瑜伽|皮拉提斯|慢跑|健走|深蹲|臥推|伏地挺身/i;
+  const YES = /^[\s，。！!~]*(對|對的|好|好的|可以|確認|存|存吧|記吧|ok|okay|是|嗯|沒錯|正確|沒問題)[\s，。！!~啦喔喵了]*$/i;
+  const NO = /^[\s，。！!~]*(不|不要|不用|取消|算了|別|錯|不對|不是)/;
+  function logSummary(d) {
+    const A = window.__cgLogApi, tn = A.types[d.type] || d.type;
+    const md = d.date.slice(5).replace('-', '/') + ' ' + A.dow(d.date).replace('星期', '週');
+    if (d.items && d.items.length) return `${md}・${tn}\n` + d.items.map((i) => `${i.n} ${i.kg ? i.kg + ' 公斤' : '徒手'} × ${i.reps} 下`).join('\n') + `\n共 ${d.rounds} 組` + (d.minutes ? `，${d.minutes} 分鐘` : '');
+    return `${md}・${d.name || tn}${d.name && A.types[d.type] ? '（' + tn + '）' : ''}\n${d.minutes} 分鐘` + (d.distance ? `，${d.distance} 公里` : '');
+  }
+  function logMissing(d) {
+    const A = window.__cgLogApi, m = [];
+    if (!d || !A.types[d.type]) return ['type'];
+    const its = Array.isArray(d.items) ? d.items : [];
+    if (its.length) {
+      if (!its.every((i) => i && i.n && +i.reps > 0 && Number.isFinite(+i.kg) && +i.kg >= 0)) m.push('items');
+      if (!(+d.rounds >= 1)) m.push('rounds');
+    } else if (!(+d.minutes > 0)) m.push('minutes');
+    return m;
+  }
+  function sayA(t, e) { hist.push({ r: 'a', t }); return say(t, e || 'happy'); }
+  function hideCard() { const c = logCard(); if (c) { c.hidden = true; c.textContent = ''; } clearTimeout(undoT); }
+  function showConfirm() {
+    const c = logCard(); if (!c || !pend) return;
+    c.hidden = false; c.textContent = '';
+    const t = document.createElement('div'); t.style.whiteSpace = 'pre-line'; t.textContent = logSummary(pend.draft); c.appendChild(t);
+    const sm = document.createElement('small'); sm.textContent = '疼痛先記 0，存好可以到歷史紀錄修改'; c.appendChild(sm);
+    const b = document.createElement('div'); b.className = 'lb';
+    const ok = document.createElement('button'); ok.className = 'pri'; ok.textContent = '存'; ok.onclick = () => saveLog();
+    const no = document.createElement('button'); no.textContent = '取消'; no.onclick = () => { pend = null; hideCard(); sayA('好，我先不記喔。', 'neutral'); };
+    b.append(ok, no); c.appendChild(b);
+  }
+  async function saveLog() {
+    if (!pend || pend.saving) return; pend.saving = true;
+    const d = pend.draft, A = window.__cgLogApi;
+    try {
+      const id = await A.add({ date: d.date, type: d.type, min: d.minutes, rounds: d.rounds, items: d.items, name: d.name, note: d.note, distance: d.distance, hr: d.hr, steps: d.steps });
+      pend = null; hideCard();
+      const c = logCard(); c.hidden = false; c.textContent = '';
+      const t = document.createElement('div'); t.style.whiteSpace = 'pre-line'; t.textContent = '✓ 已記錄\n' + logSummary(d); c.appendChild(t);
+      const b = document.createElement('div'); b.className = 'lb';
+      const un = document.createElement('button'); un.textContent = '復原';
+      un.onclick = async () => { un.disabled = true; try { const gone = await A.undo(id); hideCard(); sayA(gone ? '好，剛剛那筆我撤掉了喵。' : '撤銷好像沒成功，老大到歷史紀錄看看。', gone ? 'neutral' : 'shy'); } catch (e) { un.disabled = false; sayA('撤銷失敗了，老大到歷史紀錄手動刪一下喔。', 'shy'); } };
+      b.appendChild(un); c.appendChild(b);
+      undoT = setTimeout(hideCard, 90000);
+      sayA('記好了喵～ ' + (d.items && d.items.length ? '' : (d.name || window.__cgLogApi.types[d.type]) + ' ' + d.minutes + ' 分鐘，') + '老大辛苦了！', 'star');
+    } catch (e) {
+      if (pend) pend.saving = false;
+      sayA('沒有存成功喔：' + (e && e.message ? e.message : '不知道哪裡出錯') + '。這筆還沒記，老大可以再按一次「存」。', 'shy');
+    }
+  }
+  async function logParse(prev, text) {
+    const A = window.__cgLogApi;
+    const r = await fetch(BRAIN + '/logparse', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, prev, today: A.today(), dow: A.dow(A.today()), types: A.types, str: A.str, names: A.names() }) });
+    if (!r.ok) throw new Error('parse ' + r.status);
+    return (await r.json()).draft || {};
+  }
+  /* returns true when the message was handled as a record request (so it is not sent to normal chat) */
+  async function logFlow(t) {
+    const A = window.__cgLogApi; if (!A || !tok()) return false;
+    let prev = '';
+    if (pend) {
+      if (pend.stage === 'confirm' && YES.test(t)) { saveLog(); return true; }
+      if (NO.test(t)) { pend = null; hideCard(); sayA('好，我先不記喔。', 'neutral'); return true; }
+      prev = pend.text;
+    } else if (!LOGRE.test(t)) return false;
+    busy = true; sendBtn.disabled = true;
+    try {
+      const d = await logParse(prev, t);
+      if (d.intent !== 'log') { if (pend) { pend = null; hideCard(); } return false; }
+      d.items = (Array.isArray(d.items) ? d.items : []).filter((i) => i && i.n);
+      if (!/^\d{4}-\d\d-\d\d$/.test(d.date || '')) d.date = A.today();
+      const miss = logMissing(d), asks = pend ? pend.asks : 0;
+      const text = prev ? prev + '；' + t : t;
+      if (miss.length || (d.missing && d.missing.length)) {
+        if (asks >= 3) { pend = null; hideCard(); sayA('這筆我問不清楚，先不記了。老大可以直接用上面的表單記喔。', 'shy'); return true; }
+        pend = { stage: 'ask', text, asks: asks + 1 }; hideCard();
+        sayA(String(d.question || '').trim() || '還缺一些資料，老大再說一次完整的好嗎？', 'neutral');
+        return true;
+      }
+      pend = { stage: 'confirm', text, draft: d, asks }; showConfirm();
+      sayA('我整理好了，老大看一下對不對？對的話說「好」或按「存」喔。', 'happy');
+      return true;
+    } catch (e) {
+      pend = null; hideCard();
+      sayA('我現在整理不了這筆紀錄，先不記，老大用表單記一下喔。', 'shy');
+      return true;
+    } finally { busy = false; sendBtn.disabled = false; }
+  }
   async function ask(mode, userText) {
     if (busy) return;
     if (mode === 'user' && window.__cgSing) {
@@ -238,6 +330,7 @@
       if (/跳(一|個|支|首)?(支|個|首)?舞|來(一)?支舞|dance/i.test(ut) && !/(不要|別|不用)跳/.test(ut)) { window.__cgDanceNow ? window.__cgDanceNow() : window.__cgSing(); return; }
       if (/唱(一|個)?(首|支)?歌|來(一)?首歌|sing/i.test(ut) && !/(不要|別|不用)唱/.test(ut)) { window.__cgSing(); return; }
     }
+    if (mode === 'user' && userText && await logFlow(userText)) return;
     if (mode !== 'user' && nagKey() >= 2) return;
     if (mode !== 'user') nagBump();
     if (mode === 'user') instantAck();
