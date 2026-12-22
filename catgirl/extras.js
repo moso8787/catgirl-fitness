@@ -44,6 +44,10 @@
   document.body.appendChild(walkImg);
 
   const closed = () => box.classList.contains('closed');
+  /* the chat bar under her ("跟貓娘說話…" + send + mute): its top edge is the invisible wall she sits on and peeks over */
+  const formEl = document.getElementById('cgForm'), inEl = document.getElementById('cgIn');
+  const barOK = () => !!(formEl && formEl.offsetParent && !closed());
+  const typing = () => document.activeElement === inEl;
   const cg = () => window.__catgirl;
 
   /* lying-asleep sprite (breathing) and the wake-up sequence: curled up -> stretch -> standing, from the GPT art */
@@ -479,13 +483,14 @@
   });
   document.body.appendChild(pw);
   const st2 = document.createElement('style');
-  st2.textContent = '#cgPerch{position:fixed;z-index:21;cursor:pointer;opacity:0;transition:opacity .4s}#cgPerch.on{opacity:1}#cgPerch[hidden]{display:none}#cg.perching #cgCanvas{visibility:hidden}';
+  st2.textContent = '#cgPerch{position:fixed;z-index:21;pointer-events:none;opacity:0;transition:opacity .4s}#cgPerch.on{opacity:1}#cgPerch[hidden]{display:none}#cg.perching #cgCanvas{visibility:hidden}';
   document.head.appendChild(st2);
-  pw.addEventListener('click', () => { lastAct = Date.now(); endPerch(); });
+  if (inEl) { inEl.addEventListener('focus', () => endPerch()); inEl.addEventListener('input', () => endPerch()); }
+  if (formEl) formEl.addEventListener('pointerdown', () => endPerch());
   function perchTrack() {
     if (!perched || !perchCard) return;
+    if (!barOK()) { endPerch(); return; }
     const r = perchCard.getBoundingClientRect();
-    if (r.top < 70 || r.top > innerHeight - 70) { endPerch(); return; }
     pw.style.top = (r.top - PM.seat * pK) + 'px';
   }
   function perchLoop() {
@@ -505,29 +510,13 @@
   window.addEventListener('resize', perchTrack);
   function perch() {
     if (closed() || document.hidden) return false;
-    const pr = panel.getBoundingClientRect(), cx = pr.left + pr.width / 2, ground = pr.bottom;
-    const H = Math.min(280, innerHeight * 0.38); pK = H / PM.h;
-    const cards = [...document.querySelectorAll('.card')].filter((c) => {
-      const r = c.getBoundingClientRect();
-      return r.width > 200 && r.top > 120 && r.top < ground - 90;
-    });
-    if (!cards.length) return false;
+    if (!barOK() || typing()) return false;
+    const H = Math.min(260, innerHeight * 0.36); pK = H / PM.h;
     pw.style.width = PM.w * pK + 'px'; pw.style.height = H + 'px';
-    const pwid = PM.w * pK, ctl = [...document.querySelectorAll('button,a,input,select,textarea,summary')].filter((e) => !box.contains(e) && e.offsetParent).map((e) => e.getBoundingClientRect());
-    /* choose the card (and spot on its edge) where she would cover the fewest buttons or fields */
-    let best = null;
-    cards.forEach((c) => {
-      const r = c.getBoundingClientRect();
-      const wx = Math.max(r.left + 12, Math.min(innerWidth - pwid - 4, Math.min(cx - pwid / 2, r.right - pwid - 24)));
-      const sx0 = wx + pwid * 0.2, sx1 = wx + pwid * 0.8, sy0 = r.top - PM.seat * pK, sy1 = sy0 + H;
-      const hit = ctl.filter((q) => q.right > sx0 && q.left < sx1 && q.bottom > sy0 && q.top < sy1).length;
-      const score = hit + Math.random() * 0.5;
-      if (!best || score < best.score) best = { c, wx, score };
-    });
-    if (!best || best.score >= 1) return false; /* every spot would cover a button or field: skip perching this time */
-    perchCard = best.c;
-    const cr = perchCard.getBoundingClientRect();
-    pw.style.left = best.wx + 'px';
+    const pwid = PM.w * pK, fr = formEl.getBoundingClientRect();
+    perchCard = formEl;
+    /* over the right end (send / mute buttons) so the typed text stays readable; her legs are click-through */
+    pw.style.left = Math.max(4, Math.min(innerWidth - pwid - 4, fr.right - pwid + 14)) + 'px';
     ['legL', 'legR'].forEach((n) => { const pv = n === 'legL' ? PM.pivL : PM.pivR; pImgs[n].style.transformOrigin = `${pv[0] * pK}px ${pv[1] * pK}px`; });
     perched = true; pw.hidden = false; perchTrack();
     box.classList.add('perching');
@@ -630,21 +619,21 @@
   document.head.appendChild(st3);
   const anim = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards' }, o)).finished;
   async function scare() {
-    if (scaring || window.__cgMusic || window.__cgWaking || state !== 'awake' || closed() || !cg() || document.hidden || calm || !pkBox.animate) return false;
+    if (typing() || scaring || window.__cgMusic || window.__cgWaking || state !== 'awake' || closed() || !cg() || document.hidden || calm || !pkBox.animate) return false;
     scaring = true; window.__cgScareBusy = true; release(); preScare();
+    box.classList.add('scaring');
     const done = () => { box.classList.remove('scaring'); pkBox.hidden = true; jmp.hidden = true; scaring = false; window.__cgScareBusy = false; touch(); };
     try {
       const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42), JW = H * 376 / 400;
       const destCx = Math.max(JW / 2 + 4, Math.min(innerWidth - JW / 2 - 4, pr.left + pr.width / 2)), destFeet = Math.min(innerHeight - 6, pr.bottom);
       /* pick a card whose top edge is on screen */
-      const cards = [...document.querySelectorAll('.card')].filter((c) => { const r = c.getBoundingClientRect(); return r.width > 260 && r.top > 170 && r.top < innerHeight - 170; });
-      const card = cards.length ? cards[Math.floor(Math.random() * cards.length)] : null;
+      const card = barOK() ? formEl : null;
       let cx = destCx, feet = destFeet, cr = null;
       if (card) {
         cr = card.getBoundingClientRect();
-        const PW = Math.min(250, cr.width * 0.5), PH = PW * 321 / 352;
+        const PW = Math.max(150, Math.min(220, cr.width * 0.7)), PH = PW * 321 / 352;
         cx = Math.min(cr.right - PW / 2 - 40, Math.max(cr.left + PW / 2 + 20, cr.left + cr.width * (0.3 + Math.random() * 0.45)));
-        const track = () => { const r = card.getBoundingClientRect(); feet = r.top; pkBox.style.top = (r.top - PH) + 'px'; jmp.style.top = (r.top - H) + 'px'; return r.top > 90 && r.top < innerHeight - 40; };
+        const track = () => { const r = card.getBoundingClientRect(); feet = r.top; pkBox.style.top = (r.top - PH) + 'px'; jmp.style.top = (r.top - H) + 'px'; return r.top > 90 && r.top < innerHeight + 10; };
         pkBox.style.width = PW + 'px'; pkBox.style.height = PH + 'px'; pkBox.style.left = (cx - PW / 2) + 'px'; track();
         window.addEventListener('scroll', track, { passive: true });
         pkImg.src = PK[0]; pkImg.style.transform = 'translateY(100%)'; pkBox.hidden = false;
