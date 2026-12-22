@@ -1,0 +1,163 @@
+/* Catgirl music: (1) a YouTube player (paste a song or playlist link) she dances to, with a tap-tempo button;
+   (2) her own song (catgirl/songs/song.mp3): she sings it, mouth follows the voice, and she dances. */
+(function () {
+  const cgEl = document.getElementById('cg');
+  if (!cgEl) return;
+  const SONG = 'catgirl/songs/song.mp3', SONGINFO = 'catgirl/songs/song.json';
+  const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const $ = (id) => document.getElementById(id);
+  let bpm = 110; try { const b = +localStorage.getItem('cg-bpm'); if (b >= 60 && b <= 200) bpm = b; } catch (e) {}
+  let dancing = false, singing = false, ytPlaying = false, amp = 0, hooked = false;
+  let yt = null, ytReady = false, pendingLoad = null, song = null, actx = null, ana = null, abuf = null, lvl = 0;
+
+  const st = document.createElement('style');
+  st.textContent =
+    '#cgMusicBtn{position:fixed;left:12px;bottom:56px;z-index:40;min-height:36px;padding:2px 12px;border-radius:999px;background:rgba(16,26,44,.92);font-size:15px}' +
+    '#cgMusic{position:fixed;left:12px;bottom:98px;z-index:40;width:300px;max-width:calc(100vw - 24px);padding:10px;border-radius:14px;background:rgba(16,26,44,.96);border:1px solid rgba(120,180,255,.25);font-size:13px;display:none}' +
+    '#cgMusic.on{display:block}#cgMusic .r{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}' +
+    '#cgMusic input{flex:1;min-width:0;min-height:34px;padding:2px 10px;border-radius:999px;font-size:14px}' +
+    '#cgMusic button{min-height:34px;padding:2px 10px;border-radius:999px;font-size:13px}' +
+    '#cgYT{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;display:none}#cgYT.on{display:block}#cgYT iframe{width:100%;height:100%;border:0}';
+  document.head.appendChild(st);
+  const btn = document.createElement('button');
+  btn.id = 'cgMusicBtn'; btn.textContent = '🎵'; btn.title = '音樂與唱歌'; btn.setAttribute('aria-label', '音樂與唱歌');
+  const pan = document.createElement('div');
+  pan.id = 'cgMusic';
+  pan.innerHTML = '<div id="cgYT"><div id="cgYTp"></div></div>' +
+    '<div class="r"><input id="cgYTin" type="text" placeholder="貼上 YouTube 歌曲或播放清單連結" aria-label="YouTube 連結"><button id="cgYTgo">播放</button></div>' +
+    '<div class="r"><button id="cgTap">🥁 拍一下對節奏</button><span id="cgBpm"></span></div>' +
+    '<div class="r"><button id="cgSing">🎤 唱首歌</button><button id="cgMStop">⏹ 停止</button></div>';
+  document.body.appendChild(btn); document.body.appendChild(pan);
+  btn.addEventListener('click', () => pan.classList.toggle('on'));
+  const bpmEl = pan.querySelector('#cgBpm');
+  const paintBpm = () => { bpmEl.textContent = bpm + ' BPM'; };
+  paintBpm();
+
+  /* tap tempo */
+  let taps = [];
+  pan.querySelector('#cgTap').addEventListener('click', () => {
+    const n = performance.now(); if (taps.length && n - taps[taps.length - 1] > 2500) taps = [];
+    taps.push(n); taps = taps.slice(-7);
+    if (taps.length >= 3) {
+      const iv = []; for (let i = 1; i < taps.length; i++) iv.push(taps[i] - taps[i - 1]);
+      const avg = iv.reduce((a, b) => a + b, 0) / iv.length;
+      bpm = Math.max(60, Math.min(200, Math.round(60000 / avg)));
+      try { localStorage.setItem('cg-bpm', String(bpm)); } catch (e) {}
+      paintBpm();
+    }
+  });
+
+  /* dance + mouth, driven at beforeModelUpdate (after motions, so it wins) */
+  const cg = () => window.__catgirl;
+  function hook() {
+    if (hooked || !cg()) return; hooked = true;
+    const im = cg().model.internalModel; let tp = performance.now(), t0 = performance.now();
+    im.on('beforeModelUpdate', () => {
+      const now = performance.now(), dt = Math.min(0.2, (now - tp) / 1000); tp = now;
+      amp += ((dancing ? 1 : 0) - amp) * (1 - Math.exp(-dt * 3));
+      const c = im.coreModel;
+      if (amp > 0.02 && !calm) {
+        const ph = (now - t0) / 1000 * bpm / 60 * Math.PI; /* one half-sine per beat */
+        const s = Math.sin(ph), b = Math.abs(Math.sin(ph)); /* s sways side to side every 2 beats, b bounces each beat */
+        const set = (id, v) => c.setParameterValueById(id, v * amp);
+        set('ParamAngleZ', 6 * s); set('ParamBodyAngleZ', 5 * s); set('ParamBodyAngleX', 4 * Math.cos(ph));
+        set('ParamAngleY', 4 * (b - 0.5)); set('ParamBodyAngleY', -5 * (1 - b));
+        set('ParamHop', Math.max(0, b - 0.15) * 0.55);
+        c.setParameterValueById('ParamArmL', 0.5 * amp * (0.5 + 0.5 * s)); c.setParameterValueById('ParamArmR', 0.5 * amp * (0.5 - 0.5 * s));
+      }
+      if (singing && ana) {
+        ana.getByteTimeDomainData(abuf);
+        let sum = 0; for (let i = 0; i < abuf.length; i++) { const d = (abuf[i] - 128) / 128; sum += d * d; }
+        lvl = lvl * 0.5 + Math.min(1, Math.sqrt(sum / abuf.length) * 6) * 0.5;
+        c.setParameterValueById('ParamMouthOpenY', lvl < 0.06 ? 0 : Math.min(1, 0.12 + lvl * 1.1));
+      }
+    });
+  }
+  const hp = setInterval(() => { if (cg()) { clearInterval(hp); hook(); } }, 500);
+
+  function setDancing(on) {
+    dancing = on; window.__cgMusic = on;
+    if (on && window.__cgAct) { try { window.__cgAct('stand'); } catch (e) {} } /* wake her, stop walking / perching */
+    if (on) { try { cg().model.expression('happy'); } catch (e) {} }
+  }
+
+  /* YouTube */
+  function parse(u) {
+    u = (u || '').trim(); if (!u) return null;
+    try {
+      const x = new URL(/^https?:/.test(u) ? u : 'https://' + u);
+      if (!/(^|\.)youtube\.com$|(^|\.)youtu\.be$|(^|\.)music\.youtube\.com$/.test(x.hostname)) return null;
+      const list = x.searchParams.get('list'), v = x.hostname.endsWith('youtu.be') ? x.pathname.slice(1) : x.searchParams.get('v');
+      if (list && !v) return { list };
+      if (v && /^[\w-]{6,15}$/.test(v)) return list ? { v, list } : { v };
+    } catch (e) {}
+    return null;
+  }
+  function loadYT() {
+    if (window.YT && window.YT.Player) { mkPlayer(); return; }
+    if (document.getElementById('cgYTapi')) return;
+    window.onYouTubeIframeAPIReady = mkPlayer;
+    const s = document.createElement('script'); s.id = 'cgYTapi'; s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+  }
+  function mkPlayer() {
+    if (yt) return;
+    yt = new YT.Player('cgYTp', {
+      width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0 },
+      events: {
+        onReady: () => { ytReady = true; if (pendingLoad) { go(pendingLoad); pendingLoad = null; } },
+        onStateChange: (e) => {
+          const playing = e.data === 1;
+          ytPlaying = playing;
+          if (playing) { stopSong(); setDancing(true); } else if (e.data === 2 || e.data === 0) { if (!singing) setDancing(false); }
+        },
+      },
+    });
+  }
+  function go(p) {
+    if (p.list) yt.loadPlaylist({ list: p.list, listType: 'playlist', index: 0 });
+    else yt.loadVideoById(p.v);
+  }
+  const inEl = pan.querySelector('#cgYTin');
+  try { inEl.value = localStorage.getItem('cg-music-url') || ''; } catch (e) {}
+  pan.querySelector('#cgYTgo').addEventListener('click', () => {
+    const p = parse(inEl.value);
+    if (!p) { inEl.value = ''; inEl.placeholder = '連結不對喔，請貼 YouTube 的連結'; return; }
+    try { localStorage.setItem('cg-music-url', inEl.value); } catch (e) {}
+    pan.querySelector('#cgYT').classList.add('on');
+    if (!yt) { pendingLoad = p; loadYT(); } else if (ytReady) go(p); else pendingLoad = p;
+  });
+
+  /* her own song */
+  let sa = null;
+  function stopSong() {
+    if (!singing) return;
+    singing = false; try { sa.pause(); } catch (e) {}
+    if (!ytPlaying) setDancing(false);
+  }
+  function say(t, e) { try { window.__cgSay && window.__cgSay(t, e || 'happy', true); } catch (x) {} }
+  async function sing() {
+    if (singing) return true;
+    let ok = false; try { ok = (await fetch(SONG, { method: 'HEAD', cache: 'no-store' })).ok; } catch (e) {}
+    if (!ok) { say('我的歌還沒準備好喵，等老大把歌放進來我就唱給你聽～', 'shy'); return true; }
+    try { const j = await (await fetch(SONGINFO, { cache: 'no-store' })).json(); song = j; if (j && j.bpm >= 60 && j.bpm <= 200) { bpm = j.bpm; paintBpm(); } } catch (e) {}
+    try {
+      if (yt && ytPlaying) yt.pauseVideo();
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') await actx.resume();
+      if (!sa) {
+        sa = new Audio(SONG); sa.crossOrigin = 'anonymous';
+        const src = actx.createMediaElementSource(sa); ana = actx.createAnalyser(); ana.fftSize = 512; abuf = new Uint8Array(ana.fftSize);
+        src.connect(ana); ana.connect(actx.destination);
+        sa.addEventListener('ended', () => stopSong());
+      }
+      let v = 0.8; try { const x = parseFloat(localStorage.getItem('cg-vol')); if (x >= 0 && x <= 1) v = x; } catch (e) {}
+      sa.volume = v; sa.currentTime = 0;
+      say('好喔，聽我唱～', 'star');
+      await sa.play(); singing = true; setDancing(true);
+    } catch (e) { say('唱不出來喵，可能是瀏覽器擋住了聲音，再按一次看看。', 'shy'); }
+    return true;
+  }
+  window.__cgSing = sing;
+  pan.querySelector('#cgSing').addEventListener('click', sing);
+  pan.querySelector('#cgMStop').addEventListener('click', () => { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } setDancing(false); });
+})();

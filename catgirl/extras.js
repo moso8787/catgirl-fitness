@@ -47,7 +47,7 @@
   const cg = () => window.__catgirl;
 
   function sleep() {
-    if (state !== 'awake' || closed() || !cg()) return;
+    if (state !== 'awake' || closed() || !cg() || window.__cgMusic) return;
     endPerch(); state = 'asleep'; window.__cgAsleep = true;
     frame = 0; sleepImg.src = FRAMES[0]; clearInterval(sleepAnim);
     sleepAnim = setInterval(() => { frame = (frame + 1) % FRAMES.length; sleepImg.src = FRAMES[frame]; }, 400);
@@ -108,7 +108,7 @@
     if (state === 'walking') state = 'awake';
   }
   function walk(force) {
-    if (calm || state !== 'awake' || closed() || !cg() || document.hidden) return false;
+    if (window.__cgMusic || calm || state !== 'awake' || closed() || !cg() || document.hidden) return false;
     if ((!force && Date.now() - lastAct < 8000) || document.activeElement === document.getElementById('cgIn')) return false;
     const pr = panel.getBoundingClientRect();
     const startX = pr.left, dist = Math.min(innerWidth - pr.width - 30, 560);
@@ -502,7 +502,7 @@
   window.__cgAct = act;
   /* when bored (nobody has touched the page for a while) she does something on her own */
   setInterval(() => {
-    if (state !== 'awake' || closed() || !cg() || document.hidden || calm) return;
+    if (state !== 'awake' || closed() || !cg() || document.hidden || calm || window.__cgMusic) return;
     const idle = Date.now() - lastAct;
     if (idle < 30000 || Math.random() > 0.6) return;
     const r = Math.random();
@@ -541,7 +541,7 @@
   const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
   const showF = (n) => scI.forEach((im, i) => { im.style.display = i === n ? 'block' : 'none'; });
   async function scare() {
-    if (scaring || state !== 'awake' || closed() || !cg() || document.hidden || calm || !sc.animate) return false;
+    if (scaring || window.__cgMusic || state !== 'awake' || closed() || !cg() || document.hidden || calm || !sc.animate) return false;
     scaring = true; window.__cgScareBusy = true; release();
     try {
       const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42);

@@ -217,6 +217,7 @@
   }
   async function ask(mode, userText) {
     if (busy) return;
+    if (mode === 'user' && window.__cgSing && /唱(一|個)?(首|支)?歌|來(一)?首歌|sing/i.test(userText || '')) { window.__cgSing(); return; }
     if (mode !== 'user' && nagKey() >= 2) return;
     if (mode !== 'user') nagBump();
     if (mode === 'user') instantAck();
