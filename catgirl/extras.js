@@ -587,21 +587,26 @@
     else if (name === 'crouch') { holds.ParamBodyAngleY.tgt = -10; holdT = setTimeout(release, 7000); }
   }
   window.__cgAct = act;
-  /* when bored (nobody has touched the page for a while) she does something on her own */
+  /* when bored: after 10 s without the visitor doing anything (and 10 s after her last action ended) she picks something quiet on her own,
+     never the same one twice in a row. These do not reset the sleep timer. */
+  let lastBusy = Date.now(), lastPick = '';
+  const busyNow = () => perched || doodling || scaring || state !== 'awake' || window.__cgMusic || window.__cgWaking || holds.ParamSit.tgt > 0 || holds.ParamBodyAngleY.tgt < 0;
+  const AUTO = ['walk', 'sit', 'doodle', 'perch', 'sway', 'crouch', 'dance:A', 'dance:B', 'dance:C', 'sing:I', 'sing:L', 'sing:R'];
   setInterval(() => {
-    if (state !== 'awake' || closed() || !cg() || document.hidden || calm || window.__cgMusic || window.__cgWaking) return;
-    const idle = Date.now() - lastAct;
-    if (idle < 30000 || Math.random() > 0.6) return;
-    const r = Math.random();
-    if (Math.random() < 0.07) { scare(); return; }
-    act(r < 0.2 ? 'sway' : r < 0.32 ? 'sit' : r < 0.5 ? 'perch' : r < 0.62 ? 'crouch' : r < 0.78 ? 'doodle' : r < 0.92 ? 'walk' : 'stand');
-  }, 12000);
+    const now = Date.now();
+    if (document.hidden || calm || closed() || !cg() || busyNow() || typing()) { lastBusy = now; return; }
+    if (now - lastAct < 10000 || now - lastBusy < 10000) return;
+    lastBusy = now;
+    if (Math.random() < 0.05) { scare(); return; }
+    let pick; do { pick = AUTO[Math.floor(Math.random() * AUTO.length)]; } while (pick === lastPick);
+    lastPick = pick;
+    if (pick.indexOf(':') > 0) { if (!(window.__cgSilentDance && window.__cgSilentDance(pick.split(':')[1]))) act('sway'); }
+    else act(pick);
+  }, 1500);
 
   function nextWalk() {
     clearTimeout(walkTimer);
-    walkTimer = setTimeout(() => { walk(); nextWalk(); }, 25000 + Math.random() * 45000);
   }
-  nextWalk();
 
   const touch = () => { lastAct = Date.now(); };
   ['pointerdown', 'keydown', 'scroll', 'pointermove'].forEach((n) => window.addEventListener(n, () => { if (state !== 'asleep') touch(); }, { passive: true }));
@@ -620,7 +625,7 @@
   const sleepMs = (ms) => new Promise((r, j) => setTimeout(() => (scAbort ? j('abort') : r()), ms));
   let scaring = false, scPre = false;
   function preScare() { if (scPre) return; scPre = true; PK.concat(JF).forEach((u) => { const im = new Image(); im.src = u; }); }
-  setTimeout(preScare, 3000);
+  preScare();
   const mkEl = (id, css) => { const e = document.createElement(id === 'cgPk' ? 'div' : 'img'); e.id = id; e.hidden = true; e.setAttribute('aria-hidden', 'true'); e.style.cssText = css; document.body.appendChild(e); return e; };
   const pkBox = mkEl('cgPk', 'position:fixed;z-index:23;overflow:hidden;pointer-events:none');
   const pkImg = document.createElement('img'); pkImg.draggable = false; pkImg.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;user-select:none'; pkBox.appendChild(pkImg);
@@ -630,11 +635,11 @@
   st3.textContent = '#cg.scaring #cgCanvas{visibility:hidden}';
   document.head.appendChild(st3);
   const anim = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards' }, o)).finished.then((v) => { if (scAbort) throw 'abort'; return v; });
-  async function scare() {
-    if (typing() || scaring || doodling || window.__cgMusic || window.__cgWaking || state !== 'awake' || closed() || !cg() || document.hidden || calm || !pkBox.animate) return false;
+  async function scare(entrance) {
+    if (typing() || scaring || doodling || window.__cgMusic || window.__cgWaking || state !== 'awake' || closed() || (!cg() && !entrance) || document.hidden || calm || !pkBox.animate) return false;
     scaring = true; scAbort = false; window.__cgScareBusy = true; release(); preScare();
     box.classList.add('scaring');
-    const done = () => { if (trackFn) { window.removeEventListener('scroll', trackFn); trackFn = null; } if (clipEl) { clipEl.remove(); clipEl = null; } [pkImg, jmp].forEach((e) => { try { e.getAnimations().forEach((a) => a.cancel()); } catch (x) {} }); box.classList.remove('scaring'); pkBox.hidden = true; jmp.hidden = true; scaring = false; window.__cgScareBusy = false; touch(); };
+    const done = () => { if (trackFn) { window.removeEventListener('scroll', trackFn); trackFn = null; } if (clipEl) { clipEl.remove(); clipEl = null; } [pkImg, jmp].forEach((e) => { try { e.getAnimations().forEach((a) => a.cancel()); } catch (x) {} }); box.classList.remove('scaring'); pkBox.hidden = true; jmp.hidden = true; scaring = false; window.__cgScareBusy = false; };
     try {
       const pr = panel.getBoundingClientRect(), H = Math.min(216, innerHeight * 0.302), JW = H * 376 / 400;
       const destCx = Math.max(JW / 2 + 4, Math.min(innerWidth - JW / 2 - 4, pr.left + pr.width / 2)), destFeet = Math.min(innerHeight - 6, pr.bottom);
@@ -682,7 +687,7 @@
         clip.remove(); clipEl = null;
       }
       jmp.hidden = false; jmp.src = JF[1];
-      try { const a = new Audio('catgirl/ack/wa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1') setTimeout(() => a.play().catch(() => {}), 230); } catch (e) {}
+      try { const a = new Audio('catgirl/ack/wa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1' && !document.hidden) setTimeout(() => a.play().catch(() => {}), 230); } catch (e) {}
       const N = 14, T = 1150, kf = [];
       for (let k = 0; k <= N; k++) { const t = k / N, lift = -Math.min(H * 0.95, Math.max(0, (card ? feet : destFeet) - H - 12)) * 4 * t * (1 - t); kf.push({ transform: `translate(${fromX ? fromX * (1 - t) : dx * t}px,${(card ? dy * t : H * 0.2 * (1 - t) * 0) + lift}px)`, offset: t }); }
       const fl = jmp.animate(kf, { duration: T, easing: 'linear', fill: 'forwards' });
@@ -693,16 +698,16 @@
       jmp.src = JF[5];
       jmp.animate([{ transform: jmp.style.transform || 'none' }], { duration: 1 });
       await sleepMs(1700);
+      if (entrance) { const w0 = Date.now(); while (!cg() && Date.now() - w0 < 40000) await sleepMs(150); } /* the real her is not loaded yet: keep the last frame until she is */
     } catch (e) {}
     done();
     return true;
   }
-  /* first visit of the day: the entrance; otherwise it happens once in a while */
+  /* every page load: the entrance (peek, then jump out) covers the wait while the real her is still loading */
   (function () {
-    const day = new Date().toLocaleDateString('en-CA');
-    let first = false; try { first = localStorage.getItem('cg-scare-day') !== day; } catch (e) {}
-    if (!first || calm) return;
-    const t = setInterval(() => { if (cg()) { clearInterval(t); setTimeout(() => { try { localStorage.setItem('cg-scare-day', day); } catch (e) {} scare(); }, 2200); } }, 400);
+    if (calm) return;
+    const go = () => { if (document.hidden) { document.addEventListener('visibilitychange', go, { once: true }); return; } scare(true); };
+    setTimeout(go, 150);
   })();
   window.__cgExtras = { scare, perch, endPerch, sleep, wake, walk, stopWalk, act, throwBall, doodle };
 })();

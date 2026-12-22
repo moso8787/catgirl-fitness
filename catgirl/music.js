@@ -91,6 +91,7 @@
   const OPEN = { I: [1, 2, 3, 5], L: [1, 2, 3, 4], R: [1, 2, 3, 4] }; /* 0-based indexes with an open mouth */
   const ROT = ['C', 'A', 'B', 'I', 'C', 'A', 'B', 'L', 'C', 'A', 'B', 'R']; /* YouTube rotation */
   const STYLE = { idol: 'I', lyric: 'L', rock: 'R' };
+  let silentKey = null, silentT = 0;
   let dprel = false, dT = 0, dToggle = 0, dAnim = null, segs = null;
   const dEl = document.createElement('img');
   dEl.id = 'cgDance'; dEl.hidden = true; dEl.draggable = false; dEl.setAttribute('aria-hidden', 'true');
@@ -104,9 +105,10 @@
     setTimeout(() => { if (!dEl.style.opacity || dEl.style.opacity === '0') { dEl.hidden = true; } }, 240);
     cgEl.classList.remove('dancing2');
   }
-  function liveFor() { return (singing ? 14000 + Math.random() * 10000 : 7000 + Math.random() * 6000); }
+  function liveFor() { if (silentKey && !singing && !ytPlaying) return 350; return (singing ? 14000 + Math.random() * 10000 : 7000 + Math.random() * 6000); }
   /* which set to dance: while singing the song.json segments decide (idol / lyric / rock / dance); otherwise the rotation */
   function pickSet() {
+    if (silentKey && !singing && !ytPlaying) return silentKey;
     if (singing && segs && segs.length) {
       const t = sa ? sa.currentTime : 0; let st = segs[0].style;
       segs.forEach((g) => { if (t >= g.from) st = g.style; });
@@ -228,6 +230,30 @@
   /* "跳舞": dance to whatever is playing; if nothing is, she plays her own song (dance sprites lead) */
   function danceNow() { if (ytPlaying || singing) { setDancing(true); say('好喔～看我跳！', 'happy'); return true; } return sing(); }
   function stopAll() { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } setDancing(false); say('好～不跳了喵。', 'happy'); }
+  /* a quiet, sound-free dance or 'singing' pose, played as an idle action (sprites only, no music) */
+  function endSilent() { if (!silentKey) return; silentKey = null; clearTimeout(silentT); if (!singing && !ytPlaying) setDancing(false); }
+  function silentDance(key) {
+    if (!DS[key] || silentKey || dancing || singing || ytPlaying || calm || document.hidden || cgEl.classList.contains('closed')) return false;
+    silentKey = key; setDancing(true);
+    silentT = setTimeout(endSilent, 13000);
+    return true;
+  }
+  window.addEventListener('pointerdown', endSilent, { passive: true });
+  window.addEventListener('cg-activity', endSilent);
+  window.__cgSilentDance = silentDance; window.__cgSilentKeys = ['A', 'B', 'C', 'I', 'L', 'R'];
+  /* tab in the background / window minimised: the song and YouTube pause and pick up where they stopped when she is shown again */
+  let hidSong = false, hidYt = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      endSilent();
+      if (singing && sa && !sa.paused) { try { sa.pause(); hidSong = true; } catch (e) {} }
+      if (ytPlaying && yt && ytReady) { try { yt.pauseVideo(); hidYt = true; } catch (e) {} }
+    } else {
+      if (hidSong && singing && sa) { try { sa.play(); } catch (e) {} }
+      if (hidYt && yt && ytReady) { try { yt.playVideo(); } catch (e) {} }
+      hidSong = hidYt = false;
+    }
+  });
   window.__cgDanceNow = danceNow; window.__cgMusicStop = stopAll;
   window.__cgSing = sing; window.__cgDance = setDancing;
   pan.querySelector('#cgSing').addEventListener('click', sing);

@@ -102,13 +102,13 @@
     bub.hidden = false; bub.textContent = '';
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; speaking = false; }
     const begin = (per) => { if (cg && EMO.includes(emo)) cg.setExp(emo, 6000); typeOut(text, per); };
-    if (voice && !silent && tok()) {
+    if (voice && !silent && tok() && !document.hidden) {
       /* fetch the voice first, then show the text, expression and play together so subtitle, voice and motion stay in sync */
       typing = false; bub.textContent = '…';
       return speakChain(text, emo, my, begin);
     }
     begin(75);
-    if (voice && !silent) speak(text, emo);
+    if (voice && !silent && !document.hidden) speak(text, emo);
     return Promise.resolve(true);
   }
   window.__cgSay = (t, e, sl) => say(t, e, sl);
@@ -136,6 +136,7 @@
     if (my !== sayId) { free(); return false; }
     if (!first) { begin(75); free(); return true; } /* voice failed: just show the text */
     const playOne = (url, part, prefix, startCb) => new Promise((res) => {
+      if (document.hidden) { URL.revokeObjectURL(url); res(); return; }
       const a = new Audio(url); a.volume = vol; audio = a; hookAnalyser(a);
       a.onended = a.onerror = () => { URL.revokeObjectURL(url); res(); };
       a.play().then(() => { speaking = true; startCb(isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 : 0); }).catch(() => res());
@@ -164,6 +165,7 @@
     });
   }
   async function speak(text, emo) {
+    if (document.hidden) return 0;
     try {
       if ('speechSynthesis' in window) speechSynthesis.cancel();
       if (tok()) {
@@ -187,6 +189,14 @@
     } catch (e) { speaking = false; }
   }
   bub.addEventListener('click', () => { bub.hidden = true; });
+  /* tab in the background or window minimised: nothing from this page makes a sound; unfinished speech is dropped, not replayed */
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    sayId++;
+    try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+    if (audio) { try { audio.pause(); } catch (e) {} audio = null; }
+    speaking = false;
+  });
 
   function ctx() {
     let rows = [];
@@ -207,7 +217,7 @@
     try {
       clearTimeout(fadeT); clearInterval(typeT); typing = false; bub.hidden = false; bub.textContent = '…';
       if (cg) { try { cg.model.motion('Tilt', undefined, 1); } catch (e) {} }
-      if (voice && tok() && !window.__cgAsleep) {
+      if (voice && tok() && !window.__cgAsleep && !document.hidden) {
         if (audio) { try { audio.pause(); } catch (e) {} }
         const a = new Audio(ACKS[Math.floor(Math.random() * ACKS.length)]); a.volume = vol; audio = a; hookAnalyser(a);
         a.onended = a.onerror = () => { if (audio === a) speaking = false; };
