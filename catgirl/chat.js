@@ -336,7 +336,7 @@
     if (mode !== 'user' && nagKey() >= 2) return;
     if (mode !== 'user') nagBump();
     if (mode === 'user') instantAck();
-    if (!tok() && !sample) { if (mode === 'user') say('還沒設定大腦喵，按左下角「⚙ AI 設定」貼上貓娘大腦密碼。', 'shy'); return; }
+    if (!tok() && !sample) { if (mode === 'user') say((window.__CG_HOST ? '還沒設定大腦喵，按右下角「🔑」貼上貓娘大腦密碼。' : '還沒設定大腦喵，按左下角「⚙ AI 設定」貼上貓娘大腦密碼。'), 'shy'); return; }
     busy = true; sendBtn.disabled = true;
     const recent = hist.slice(-10).map((m) => (m.r === 'u' ? '老大：' : '你：') + m.t).join('\n');
     const task = mode === 'user'
@@ -361,7 +361,7 @@
       const started = say(t.slice(0, 120), v.emotion);
       Promise.resolve(started).then((ok) => { if (ok !== false && window.__cgAct && v.action) window.__cgAct(v.action); });
     } catch (err) {
-      say(err && err.code === 'bad_token' ? '大腦密碼不對喵，到左下角「⚙ AI 設定」再貼一次。' : err && err.code === 'rate_limited' ? '我有點累了喵，等一下再聊。' : err && err.code === 'not_granted' ? '還沒設定金鑰喵，按左下角「⚙ AI 設定」貼上金鑰。' : '剛剛沒聽清楚喵，再說一次好嗎？', 'shy');
+      say(err && err.code === 'bad_token' ? (window.__CG_HOST ? '大腦密碼不對喵，按右下角「🔑」再貼一次。' : '大腦密碼不對喵，到左下角「⚙ AI 設定」再貼一次。') : err && err.code === 'rate_limited' ? '我有點累了喵，等一下再聊。' : err && err.code === 'not_granted' ? '還沒設定金鑰喵，按左下角「⚙ AI 設定」貼上金鑰。' : '剛剛沒聽清楚喵，再說一次好嗎？', 'shy');
     }
     busy = false; sendBtn.disabled = false;
   }
