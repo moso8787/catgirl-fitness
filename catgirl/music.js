@@ -75,8 +75,45 @@
   }
   const hp = setInterval(() => { if (cg()) { clearInterval(hp); hook(); } }, 500);
 
+  /* picture dances (from the GPT art): now and then she swaps from the Live2D dance to a 6-frame sprite dance, changing frame on the beat */
+  const DS = { A: [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/A${i}.webp?v=1`), B: [1, 2, 3, 4, 5, 6].map((i) => `catgirl/dance/B${i}.webp?v=1`) };
+  let dprel = false, dT = 0, dRaf = 0, dToggle = 0, dAnim = null;
+  const dEl = document.createElement('img');
+  dEl.id = 'cgDance'; dEl.hidden = true; dEl.draggable = false; dEl.setAttribute('aria-hidden', 'true');
+  dEl.style.cssText = 'position:fixed;z-index:22;pointer-events:none;user-select:none;will-change:transform';
+  document.body.appendChild(dEl);
+  const st2 = document.createElement('style'); st2.textContent = '#cg.dancing2 #cgCanvas{visibility:hidden}'; document.head.appendChild(st2);
+  function preloadDance() { if (dprel) return; dprel = true; DS.A.concat(DS.B).forEach((u) => { const im = new Image(); im.src = u; }); }
+  function endSprite() {
+    clearTimeout(dT); if (dAnim) { try { dAnim.cancel(); } catch (e) {} dAnim = null; }
+    dEl.hidden = true; cgEl.classList.remove('dancing2');
+  }
+  function liveFor() { return (singing ? 18000 + Math.random() * 12000 : 7000 + Math.random() * 6000); }
+  function danceLoop() {
+    clearTimeout(dT);
+    if (!dancing) return;
+    dT = setTimeout(() => {
+      if (!dancing || calm) return;
+      const seq = DS[(dToggle++ % 2) ? 'B' : 'A'], beat = 60000 / bpm, panel = document.getElementById('cgPanel');
+      if (!panel || cgEl.classList.contains('closed')) { danceLoop(); return; }
+      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42), Wd = H * 308 / 395;
+      dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
+      dEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2)) + 'px';
+      dEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
+      let i = 0, n = singing ? 6 : 12;
+      const step = () => {
+        if (!dancing) { endSprite(); return; }
+        if (i >= n) { endSprite(); danceLoop(); return; }
+        dEl.src = seq[i % 6]; i++;
+        if (i === 1) { dEl.hidden = false; cgEl.classList.add('dancing2'); dAnim = dEl.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-7px)' }, { transform: 'translateY(0)' }], { duration: beat, iterations: Infinity }); }
+        dT = setTimeout(step, beat);
+      };
+      step();
+    }, liveFor());
+  }
   function setDancing(on) {
     dancing = on; window.__cgMusic = on;
+    if (on) { preloadDance(); danceLoop(); } else endSprite();
     if (on && window.__cgAct) { try { window.__cgAct('stand'); } catch (e) {} } /* wake her, stop walking / perching */
     if (on) { try { cg().model.expression('happy'); } catch (e) {} }
   }
@@ -157,7 +194,7 @@
     } catch (e) { say('唱不出來喵，可能是瀏覽器擋住了聲音，再按一次看看。', 'shy'); }
     return true;
   }
-  window.__cgSing = sing;
+  window.__cgSing = sing; window.__cgDance = setDancing;
   pan.querySelector('#cgSing').addEventListener('click', sing);
   pan.querySelector('#cgMStop').addEventListener('click', () => { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } setDancing(false); });
 })();
