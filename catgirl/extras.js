@@ -641,7 +641,7 @@
     box.classList.add('scaring');
     const done = () => { if (trackFn) { window.removeEventListener('scroll', trackFn); trackFn = null; } if (clipEl) { clipEl.remove(); clipEl = null; } [pkImg, jmp].forEach((e) => { try { e.getAnimations().forEach((a) => a.cancel()); } catch (x) {} }); box.classList.remove('scaring'); pkBox.hidden = true; jmp.hidden = true; scaring = false; window.__cgScareBusy = false; };
     try {
-      const pr = panel.getBoundingClientRect(), H = Math.min(216, innerHeight * 0.302) * 1.1, JW = H * 376 / 400;
+      const pr = panel.getBoundingClientRect(), H = Math.min(216, innerHeight * 0.302) * 1.155, JW = H * 376 / 400;
       const destCx = Math.max(JW / 2 + 4, Math.min(innerWidth - JW / 2 - 4, pr.left + pr.width / 2)), destFeet = Math.min(innerHeight - 6, pr.bottom);
       /* pick a card whose top edge is on screen */
       const card = barOK() ? formEl : null;
@@ -689,7 +689,7 @@
       jmp.hidden = false; jmp.src = JF[1];
       try { const a = new Audio('catgirl/ack/fwa.mp3'); a.volume = Math.min(1, (+localStorage.getItem('cg-vol') || 0.8)); if (localStorage.getItem('cg-voice') === '1' && !document.hidden && document.hasFocus()) setTimeout(() => a.play().catch(() => {}), 230); } catch (e) {}
       const N = 14, T = 1150, kf = [];
-      for (let k = 0; k <= N; k++) { const t = k / N, lift = -Math.min(H * 0.216, Math.max(0, (card ? feet : destFeet) - H - 12)) * 4 * t * (1 - t); kf.push({ transform: `translate(${fromX ? fromX * (1 - t) : dx * t}px,${(card ? dy * t : H * 0.2 * (1 - t) * 0) + lift}px)`, offset: t }); }
+      for (let k = 0; k <= N; k++) { const t = k / N, lift = -Math.min(H * 0.2056, Math.max(0, (card ? feet : destFeet) - H - 12)) * 4 * t * (1 - t); kf.push({ transform: `translate(${fromX ? fromX * (1 - t) : dx * t}px,${(card ? dy * t : H * 0.2 * (1 - t) * 0) + lift}px)`, offset: t }); }
       const fl = jmp.animate(kf, { duration: T, easing: 'linear', fill: 'forwards' });
       [[0, 1], [0.3, 2], [0.62, 3]].forEach(([f, fr]) => setTimeout(() => { jmp.src = JF[fr]; }, T * f));
       await fl.finished; if (scAbort) throw 'abort';
