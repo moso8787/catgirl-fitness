@@ -92,13 +92,19 @@
     const pr = panel.getBoundingClientRect(), H = pr.height * 0.45, Wd = H * 579 / 560; /* 坐著的頭和站著的頭差不多大；腳底對齊面板底 */
     return { H, Wd, left: Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2)), top: Math.min(innerHeight - 6, pr.bottom) - H };
   };
+  let T0 = 0, WD = 0;
   function endEat(natural) {
-    clearTimeout(T); eating = false; window.__cgEating = false;
+    clearTimeout(T); clearTimeout(WD); eating = false; window.__cgEating = false;
     eEl.style.opacity = '0'; fEl.hidden = true;
+    if (!natural) { eEl.hidden = true; cgEl.classList.remove('eating2'); } /* 中途停止：立刻還原，不等計時器（背景分頁的計時器會被瀏覽器拖慢） */
     setTimeout(() => { if (!eating) { eEl.hidden = true; cgEl.classList.remove('eating2'); } }, 260);
     if (!natural) cgEl.classList.remove('eating2');
   }
   window.__cgEatStop = () => { if (eating) endEat(false); };
+  /* 切到別的分頁或視窗失焦：馬上停，回來時不會看到卡在半途的畫面 */
+  document.addEventListener('visibilitychange', () => { if (eating && (document.hidden || Date.now() - T0 > 28000)) endEat(false); });
+  addEventListener('blur', () => { if (eating && document.hidden) endEat(false); });
+  addEventListener('pagehide', () => { if (eating) endEat(false); });
   const DKEY = 'cg-feed-day', daily = () => { try { const o = JSON.parse(localStorage.getItem(DKEY) || '{}'); return o.d === new Date().toDateString() ? o.n : 0; } catch (e) { return 0; } };
   const bump = () => { try { localStorage.setItem(DKEY, JSON.stringify({ d: new Date().toDateString(), n: daily() + 1 })); } catch (e) {} };
   const MAXDAY = 5;
@@ -110,13 +116,14 @@
     if (daily() >= MAXDAY && !auto) { window.__cgSay && window.__cgSay('肚子好撐，今天吃不下了啦……明天再吃喵～', 'shy'); return false; }
     if (!IMG[id].naturalWidth) return false;
     preFrames();
-    eating = true; window.__cgEating = true; curFood = f; bump();
     if (window.__cgAct) { try { window.__cgAct('stand'); } catch (e) {} }
+    eating = true; window.__cgEating = true; curFood = f; bump(); T0 = Date.now();
+    clearTimeout(WD); WD = setTimeout(() => { if (eating) endEat(false); }, 30000); /* 保險：最久 30 秒，一定結束 */
     if (window.__cgSay) window.__cgSay(auto ? '到吃飯時間囉，いただきます！' : (f.fav ? '給我的嗎？！烤魚小魚乾是我的最愛，謝謝老大！いただきます！' : '給我的嗎？謝謝老大！いただきます！'), 'happy');
     const steps = seq(); let i = 0, p = null;
     const run = () => {
       if (!eating) return;
-      if (away() || cgEl.classList.contains('closed')) { endEat(false); return; }
+      if (away() || document.hidden || cgEl.classList.contains('closed') || Date.now() - T0 > 28000) { endEat(false); return; }
       const s = steps[i];
       if (!s) { finish(); return; }
       if (i === 0) { p = place(); eEl.style.height = p.H + 'px'; eEl.style.width = p.Wd + 'px'; eEl.style.left = p.left + 'px'; eEl.style.top = p.top + 'px'; }
@@ -143,7 +150,7 @@
     };
     fEl.dataset.k = '';
     /* 等第一張圖載入再開演，避免閃爍 */
-    const first = FR[7], go = () => { if (eating) run(); };
+    let started = false; const first = FR[7], go = () => { if (eating && !started) { started = true; run(); } }; /* 只能啟動一次，否則兩條計時鏈會把動畫加速、互相打架 */
     if (first && first.complete && first.naturalWidth) go(); else { first.onload = go; setTimeout(go, 1500); }
     return true;
   }

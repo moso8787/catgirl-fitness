@@ -94,6 +94,7 @@
   const touch2 = () => { lastAct = Date.now(); };
   function sleep() {
     if (state !== 'awake' || closed() || !cg() || window.__cgMusic || scaring || doodling || window.__cgWaking) return;
+    if (window.__cgEating && window.__cgEatStop) window.__cgEatStop(); /* 要睡了就先把吃東西收掉，不要兩個疊在一起 */
     endPerch(); state = 'asleep'; window.__cgAsleep = true;
     frame = 0; clearInterval(sleepAnim);
     if (calm || !wEl.animate) { sleepImg.src = FRAMES[0]; sleepAnim = setInterval(() => { frame = (frame + 1) % FRAMES.length; sleepImg.src = FRAMES[frame]; }, 400); sleepImg.hidden = false; }
@@ -639,6 +640,7 @@
   function stopAll() {
     if (scaring) { scAbort = true; [pkImg, jmp].forEach((e) => { try { e.getAnimations().forEach((a) => a.cancel()); } catch (x) {} }); }
     endPerch(); endDoodle();
+    if (window.__cgEating && window.__cgEatStop) window.__cgEatStop();
     if (state === 'walking') stopWalk();
     if (window.__cgWaking) { clearTimeout(wT); wEl.style.opacity = '0'; box.classList.remove('waking'); wEl.hidden = true; window.__cgWaking = false; }
   }
