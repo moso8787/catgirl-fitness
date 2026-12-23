@@ -384,7 +384,7 @@
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const t = inp.value.trim(); if (!t) return;
-    inp.value = ''; lastAct = Date.now(); poke();
+    inp.value = ''; lastAct = Date.now(); if (window.__cgCare) window.__cgCare('chat'); poke();
     hist.push({ r: 'u', t });
     bub.hidden = false; bub.textContent = '…'; clearTimeout(fadeT);
     ask('user', t);

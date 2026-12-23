@@ -469,6 +469,7 @@
   let lastBondT = 0;
   function endGesture(k, jiggle) {
     purrOn(false);
+    if (window.__cgCare) window.__cgCare('pet');
     if (Date.now() - lastBondT > 30000 && !away() && window.__cgBondPost) { lastBondT = Date.now(); window.__cgBondPost('touch'); } /* touching her counts a little toward the bond (the brain caps it per day) */
     fxRelease(k);
     if (jiggle) { try { cg().model.motion('Breeze', undefined, 2); } catch (e) {} }
@@ -678,6 +679,46 @@
   function nextWalk() {
     clearTimeout(walkTimer);
   }
+
+
+  /* ===== 久沒理她：先討摸摸，再久一點生氣；隔 12 小時以上回來就先生氣。摸她（或跟她說話）就消氣。只在頁面在前景、她醒著時出聲；不扣好感度。 ===== */
+  const NK = 'cg-care', BEG_MS = 30 * 60000, SULK_MS = 90 * 60000, LONG_MS = 12 * 36e5, GAP_MS = 15 * 60000, SULKBEG_MS = 4 * 60000;
+  const NL = {
+    beg: ['老大～都不理我……摸摸我的頭嘛喵～', '好無聊喔，過來摸摸我啦，一下下就好！', '（蹭蹭）老大，人家想要摸摸……', 'なでなで、してほしいなぁ……老大～'],
+    sulk: ['哼！老大都不理我，我生氣了喵！', 'もう～！人家等了好久，哼，才不要理你咧！', '老大壞壞……都不跟我玩，哼～'],
+    longSulk: ['哼，老大終於想起我了？我超生氣的喵！', 'もう！好久都沒來看我，哼，我在生氣！'],
+    sulkBeg: ['……哼。可是、可是你摸摸我，我就原諒你喵。', '才沒有想要摸摸……好啦，有一點點。老大～'],
+    forgive: ['嗚～好啦好啦，被摸摸就不生氣了……喵～', 'えへへ……摸摸好舒服，原諒你了啦。', '哼……下次不可以這麼久不理我喔？（呼嚕～）'],
+    thanks: ['好舒服～老大最好了喵！', 'えへへ、摸摸最棒了～']
+  };
+  const nLoad = () => { try { return JSON.parse(localStorage.getItem(NK) || 'null'); } catch (e) { return null; } };
+  const nSave = (o) => { try { localStorage.setItem(NK, JSON.stringify(o)); } catch (e) {} };
+  let nst = nLoad();
+  if (!nst || !nst.t) { nst = { t: Date.now(), gap: 0, begs: 0, sulked: 0, mood: '', mt: 0 }; nSave(nst); }
+  const nPick = (k) => NL[k][Math.floor(Math.random() * NL[k].length)];
+  window.__cgCare = (kind) => {
+    const was = nst.mood, long = Date.now() - nst.t;
+    nst = { t: Date.now(), gap: nst.gap || 0, begs: 0, sulked: 0, mood: '', mt: 0 }; nSave(nst);
+    if (kind === 'pet' && was && window.__cgSay && !document.hidden) {
+      const k = was === 'sulk' ? 'forgive' : 'thanks';
+      setTimeout(() => { if (window.__cgSay) window.__cgSay(nPick(k), 'happy'); }, 1100);
+    }
+  };
+  window.__cgMood = () => nst.mood;
+  const nSay = (k, emo, mood) => {
+    if (!window.__cgSay) return; window.__cgSay(nPick(k), emo);
+    nst.gap = Date.now(); if (mood) { nst.mood = mood; nst.mt = Date.now(); } nSave(nst);
+  };
+  setTimeout(function nTick() {
+    setTimeout(nTick, 30000);
+    if (document.hidden || !document.hasFocus() || calm || closed() || !cg() || busyNow() || typing() || state !== 'awake' || window.__cgScareBusy) return;
+    const now = Date.now(), idle = now - nst.t;
+    if (now - (nst.gap || 0) < GAP_MS) { if (!(nst.mood === 'sulk' && !nst.sbeg && now - nst.mt > SULKBEG_MS && now - (nst.gap || 0) > SULKBEG_MS)) return; }
+    if (nst.mood === 'sulk' && !nst.sbeg && now - nst.mt > SULKBEG_MS) { nst.sbeg = 1; nSay('sulkBeg', 'shy', 'sulk'); return; }
+    if (idle >= LONG_MS && !nst.sulked) { nst.sulked = 1; nSay('longSulk', 'angry', 'sulk'); return; }
+    if (idle >= SULK_MS && !nst.sulked) { nst.sulked = 1; nSay('sulk', 'angry', 'sulk'); return; }
+    if (idle >= BEG_MS && idle < SULK_MS && nst.begs < 2 && nst.mood !== 'sulk') { nst.begs++; nSay('beg', 'shy', 'beg'); }
+  }, 20000);
 
   const touch = () => { lastAct = Date.now(); };
   ['pointerdown', 'keydown', 'scroll', 'pointermove'].forEach((n) => window.addEventListener(n, () => { if (state !== 'asleep') touch(); }, { passive: true }));
