@@ -106,8 +106,14 @@
       if (i >= text.length) { clearInterval(typeT); typing = false; fadeT = setTimeout(() => { bub.hidden = true; }, 20000); }
     }, per);
   }
-  function say(text, emo, silent) {
-    clearTimeout(fadeT); clearInterval(typeT);
+  let srcEl = null, srcT = 0;
+  function setSrc(src) { /* 新聞來源小連結：只顯示標題日期，點了在新分頁開（只收 https） */
+    clearTimeout(srcT);
+    if (!srcEl) { srcEl = document.createElement('a'); srcEl.id = 'cgSrc'; srcEl.target = '_blank'; srcEl.rel = 'noopener noreferrer'; srcEl.style.cssText = 'display:block;margin-top:4px;font-size:11px;opacity:.75;color:inherit;text-decoration:underline;word-break:break-all'; bub.parentNode.insertBefore(srcEl, bub.nextSibling); }
+    if (src && /^https:\/\//.test(src.link || '')) { srcEl.href = src.link; srcEl.textContent = '🔗 來源：' + (src.src || '新聞') + ' ' + (src.date || ''); srcEl.hidden = false; srcT = setTimeout(() => { srcEl.hidden = true; }, 60000); } else srcEl.hidden = true;
+  }
+  function say(text, emo, silent, src) {
+    clearTimeout(fadeT); clearInterval(typeT); setSrc(src);
     const my = ++sayId;
     bub.hidden = false; bub.textContent = '';
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; speaking = false; }
@@ -121,7 +127,7 @@
     if (voice && !silent && !away()) speak(text, emo);
     return Promise.resolve(true);
   }
-  window.__cgSay = (t, e, sl) => say(t, e, sl);
+  window.__cgSay = (t, e, sl, sr) => say(t, e, sl, sr);
   /* split a reply into sentences and fetch every voice clip at once; the first clip plays as soon as it is ready
      (short first sentence = faster first sound) and the next ones follow back to back */
   function splitText(t) {
@@ -367,7 +373,7 @@
       const t = String(v && v.reply || '').trim();
       if (!t) throw { code: 'bad' };
       hist.push({ r: 'a', t });
-      const started = say(t.slice(0, 120), v.emotion);
+      const started = say(t.slice(0, 120), v.emotion, false, v.source);
       Promise.resolve(started).then((ok) => { if (ok !== false && window.__cgAct && v.action) window.__cgAct(v.action); });
     } catch (err) {
       say(err && err.code === 'bad_token' ? (window.__CG_HOST ? '大腦密碼不對喵，按右下角「🔑」再貼一次。' : '大腦密碼不對喵，到左下角「⚙ AI 設定」再貼一次。') : err && err.code === 'rate_limited' ? '我有點累了喵，等一下再聊。' : err && err.code === 'not_granted' ? '還沒設定金鑰喵，按左下角「⚙ AI 設定」貼上金鑰。' : '剛剛沒聽清楚喵，再說一次好嗎？', 'shy');
@@ -480,7 +486,7 @@
     const day = todayKey(); if (q.day !== day) { q.day = day; q.voiced = 0; }
     const voiced = voice && q.voiced < QVOICE_CAP; if (voiced) q.voiced++;
     qSave(q);
-    try { say(it.text, EMO.includes(it.emotion) ? it.emotion : 'happy', !voiced); } finally {}
+    try { say(it.text, EMO.includes(it.emotion) ? it.emotion : 'happy', !voiced, it.source); } finally {}
   }
   setTimeout(qTick, 20000);
 
