@@ -30,9 +30,9 @@
   /* the brain password is typed here by the person, kept only in this browser (localStorage), never sent anywhere but the brain */
   document.getElementById('cgKey').addEventListener('click', () => {
     let cur = ''; try { cur = localStorage.getItem('cg-brain-token') || ''; } catch (e) {}
-    const v = window.prompt(cur ? '貓娘大腦密碼已設定。要換的話請貼上新的（留空＝清除）：' : '請貼上貓娘大腦密碼（只存在這個瀏覽器）：', '');
-    if (v === null) return;
-    try { if (v.trim()) localStorage.setItem('cg-brain-token', v.trim()); else if (cur) localStorage.removeItem('cg-brain-token'); } catch (e) {}
+    const v = window.prompt(cur ? '貓娘大腦密碼已設定。要換的話請貼上新的（留空＝不動；要清除請輸入「清除」）：' : '請貼上貓娘大腦密碼（只存在這個瀏覽器）：', '');
+    if (v === null || !v.trim()) return;
+    try { if (v.trim() === '清除') localStorage.removeItem('cg-brain-token'); else localStorage.setItem('cg-brain-token', v.trim()); } catch (e) {}
   });
   const SRC = ['catgirl/extras.js', 'lib/pixi.min.js', 'lib/live2dcubismcore.min.js', 'lib/cubism4.min.js', 'catgirl/widget.js', 'catgirl/chat.js', 'catgirl/music.js', 'catgirl/emotes.js', 'catgirl/eat.js'];
   (function next(i) {

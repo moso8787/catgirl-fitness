@@ -198,6 +198,7 @@
         return isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 : 0;
       }
     } catch (e) { speaking = false; return 0; }
+    return 0; /* 沒有大腦密碼時不再用瀏覽器內建聲音（男聲、很難聽）；設好密碼才有她的聲音 */
     if (!('speechSynthesis' in window) || tok()) return 0;
     try {
       const u = new SpeechSynthesisUtterance(text);
