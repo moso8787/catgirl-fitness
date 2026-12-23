@@ -156,7 +156,7 @@
   document.body.appendChild(fb); document.body.appendChild(pan);
   function placeBtn() {
     const mb = document.getElementById('cgMusicBtn');
-    if (mb) { const r = mb.getBoundingClientRect(); fb.style.left = (r.right + 6) + 'px'; fb.style.top = r.top + 'px'; fb.style.right = 'auto'; fb.style.bottom = 'auto'; if (!(r.width > 0)) { fb.style.left = '70px'; fb.style.top = (innerHeight - 92) + 'px'; } }
+    if (mb) { const r = mb.getBoundingClientRect(); fb.style.left = (window.__CG_HOST ? r.left - 6 - (fb.offsetWidth || 44) : r.right + 6) + 'px'; /* HA：右邊是 🔑，改放左邊 */ fb.style.top = r.top + 'px'; fb.style.right = 'auto'; fb.style.bottom = 'auto'; if (!(r.width > 0)) { fb.style.left = '70px'; fb.style.top = (innerHeight - 92) + 'px'; } }
     else { fb.style.left = '70px'; fb.style.bottom = '56px'; }
     const b = fb.getBoundingClientRect(); pan.style.left = Math.max(6, Math.min(innerWidth - 250, b.left)) + 'px'; pan.style.bottom = (innerHeight - b.top + 6) + 'px';
   }

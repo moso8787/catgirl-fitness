@@ -63,7 +63,7 @@
   const stW = document.createElement('style'); stW.textContent = '#cg.waking #cgCanvas{visibility:hidden}'; document.head.appendChild(stW);
   let wBreath = null, wT = 0;
   function placeW() {
-    const pr = panel.getBoundingClientRect(), H = Math.min(270, innerHeight * 0.378), Wd = H * 376 / 400;
+    const pr = panel.getBoundingClientRect(), H = Math.min(270, innerHeight * 0.378) * Math.min(1, pr.height / 320), Wd = H * 376 / 400;
     wEl.style.height = H + 'px'; wEl.style.width = Wd + 'px';
     wEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2)) + 'px';
     wEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
@@ -586,7 +586,7 @@
   function perch() {
     if (closed() || document.hidden) return false;
     if (!barOK() || typing() || perched || doodling || scaring || window.__cgMusic || window.__cgWaking || state !== 'awake') return false;
-    const H = Math.min(234, innerHeight * 0.324); pK = H / PM.h;
+    const H = Math.min(234, innerHeight * 0.324) * Math.min(1, document.getElementById('cgPanel').getBoundingClientRect().height / 320); pK = H / PM.h;
     pw.style.width = PM.w * pK + 'px'; pw.style.height = H + 'px';
     const pwid = PM.w * pK, fr = formEl.getBoundingClientRect();
     perchCard = formEl;
@@ -617,7 +617,7 @@
     if (doodling || perched || scaring || state !== 'awake' || closed() || !cg() || document.hidden || calm || window.__cgMusic || window.__cgWaking || window.__cgScareBusy) return false;
     if (!dPre) { dPre = true; DF.forEach((u) => { const im = new Image(); im.src = u; }); }
     doodling = true; release();
-    const pr = panel.getBoundingClientRect(), H = Math.min(144, innerHeight * 0.207), Wd = H * 560 / 512;
+    const pr = panel.getBoundingClientRect(), H = Math.min(144, innerHeight * 0.207) * Math.min(1, pr.height / 320), Wd = H * 560 / 512;
     dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
     dEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd * 0.36)) + 'px';
     dEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
@@ -754,7 +754,7 @@
     box.classList.add('scaring');
     const done = () => { if (trackFn) { window.removeEventListener('scroll', trackFn); trackFn = null; } if (clipEl) { clipEl.remove(); clipEl = null; } [pkImg, jmp].forEach((e) => { try { e.getAnimations().forEach((a) => a.cancel()); } catch (x) {} }); box.classList.remove('scaring'); pkBox.hidden = true; jmp.hidden = true; scaring = false; window.__cgScareBusy = false; };
     try {
-      const pr = panel.getBoundingClientRect(), H = Math.min(216, innerHeight * 0.302) * 1.155, JW = H * 376 / 400;
+      const pr = panel.getBoundingClientRect(), H = Math.min(216, innerHeight * 0.302) * 1.155 * Math.min(1, pr.height / 320), JW = H * 376 / 400;
       const destCx = Math.max(JW / 2 + 4, Math.min(innerWidth - JW / 2 - 4, pr.left + pr.width / 2)), destFeet = Math.min(innerHeight - 6, pr.bottom);
       /* pick a card whose top edge is on screen */
       const card = barOK() ? formEl : null;

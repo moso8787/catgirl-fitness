@@ -16,7 +16,7 @@
     ':where(#cg) button.pri{background:var(--cy);color:#05202a;border-color:var(--cy);font-weight:700}' +
     ':where(#cg,#cgMusic) input{font:inherit;color:var(--ink);background:rgba(16,26,44,.92);border:1px solid var(--line);border-radius:10px}' +
     '#cgKey{min-height:36px;padding:4px 10px;font-size:14px;border-radius:999px}' +
-    (H.compact ? '#cgPanel{width:150px!important;height:210px!important}#cgChips{max-width:170px!important}' : '') +
+    (H.compact ? '#cgPanel{width:150px!important;height:210px!important}#cgChips{max-width:170px!important}#cgWalk{height:min(151px,22vh)!important}' : '') +
     /* music button sits beside the toggle on the right (the host's left edge is usually its own menu) */
     '#cgMusicBtn{left:auto!important;right:176px!important;bottom:max(10px,env(safe-area-inset-bottom))!important}#cgMusic{left:auto!important;right:10px!important;bottom:58px!important}');
   const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = B + 'catgirl/cg.css?v=' + V; document.head.appendChild(l);

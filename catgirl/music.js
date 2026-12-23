@@ -153,7 +153,7 @@
       if (!dancing || calm) return;
       const key = pickSet(), seq = DS[key], beat = 60000 / bpm, panel = document.getElementById('cgPanel');
       if (!panel || cgEl.classList.contains('closed')) { danceLoop(); return; }
-      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42) * 0.81, Wd = H * (WIDE[key] ? 357 : 308) / 395;
+      const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42) * 0.81 * Math.min(1, pr.height / 320), Wd = H * (WIDE[key] ? 357 : 308) / 395;
       dEl.style.height = H + 'px'; dEl.style.width = Wd + 'px';
       dEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2)) + 'px';
       dEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
