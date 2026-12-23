@@ -348,6 +348,7 @@
       if (/跳(一|個|支|首)?(支|個|首)?舞|來(一)?支舞|dance/i.test(ut) && !/(不要|別|不用)跳/.test(ut)) { window.__cgDanceNow ? window.__cgDanceNow() : window.__cgSing(); return; }
       if (/唱.{0,8}歌|來(一)?首歌|唱(老大|動起來|晚安|早安)|sing/i.test(ut) && !/(不要|別|不用)唱/.test(ut)) { window.__cgSing(ut); return; }
     }
+    if (mode === 'user' && userText && window.__cgFeedText && window.__cgFeedText(userText)) return;
     if (mode === 'user' && userText && await logFlow(userText)) return;
     if (mode !== 'user' && nagKey() >= 2) return;
     if (mode !== 'user') nagBump();

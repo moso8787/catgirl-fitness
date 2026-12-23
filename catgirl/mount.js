@@ -34,7 +34,7 @@
     if (v === null) return;
     try { if (v.trim()) localStorage.setItem('cg-brain-token', v.trim()); else if (cur) localStorage.removeItem('cg-brain-token'); } catch (e) {}
   });
-  const SRC = ['catgirl/extras.js', 'lib/pixi.min.js', 'lib/live2dcubismcore.min.js', 'lib/cubism4.min.js', 'catgirl/widget.js', 'catgirl/chat.js', 'catgirl/music.js', 'catgirl/emotes.js'];
+  const SRC = ['catgirl/extras.js', 'lib/pixi.min.js', 'lib/live2dcubismcore.min.js', 'lib/cubism4.min.js', 'catgirl/widget.js', 'catgirl/chat.js', 'catgirl/music.js', 'catgirl/emotes.js', 'catgirl/eat.js'];
   (function next(i) {
     if (i >= SRC.length) return;
     const s = document.createElement('script'); s.src = B + SRC[i] + '?v=' + V; s.onload = () => next(i + 1); s.onerror = () => { console.warn('catgirl: failed to load ' + SRC[i]); next(i + 1); };

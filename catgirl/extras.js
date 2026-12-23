@@ -663,7 +663,7 @@
   /* when bored: after 10 s without the visitor doing anything (and 10 s after her last action ended) she picks something quiet on her own,
      never the same one twice in a row. These do not reset the sleep timer. */
   let lastBusy = Date.now(), lastPick = '';
-  const busyNow = () => perched || doodling || scaring || state !== 'awake' || window.__cgMusic || window.__cgWaking || holds.ParamSit.tgt > 0 || holds.ParamBodyAngleY.tgt < 0;
+  const busyNow = () => window.__cgEating || perched || doodling || scaring || state !== 'awake' || window.__cgMusic || window.__cgWaking || holds.ParamSit.tgt > 0 || holds.ParamBodyAngleY.tgt < 0;
   const AUTO = ['walk', 'sit', 'doodle', 'perch', 'sway', 'crouch', 'dance:A', 'dance:B', 'dance:C', 'sing:I', 'sing:L', 'sing:R'].filter((k) => SKIP.indexOf(k) < 0);
   setInterval(() => {
     const now = Date.now();

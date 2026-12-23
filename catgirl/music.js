@@ -177,7 +177,7 @@
     }, liveFor());
   }
   function setDancing(on) {
-    dancing = on; window.__cgMusic = on;
+    dancing = on; window.__cgMusic = on; if (on && window.__cgEatStop) window.__cgEatStop();
     if (on) { preloadDance(); danceLoop(); } else endSprite();
     if (on && window.__cgAct) { try { window.__cgAct('stand'); } catch (e) {} } /* wake her, stop walking / perching */
     if (on) { try { cg().model.expression('happy'); } catch (e) {} }
