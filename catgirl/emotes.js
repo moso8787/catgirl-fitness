@@ -7,7 +7,7 @@
   const NAMES = ['exclaim', 'question', 'think', 'note', 'heart', 'anger', 'sweat', 'zzz', 'paw', 'fish'];
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const HOLD = { think: 1, zzz: 1 };
-  const V = (window.__CG_HOST && window.__CG_HOST.v) || '1';
+  const V = 'art2'; /* 換圖時改這個版本字串，瀏覽器才會重抓 */
   const url = (n) => `${BASE}catgirl/emotes/${n}.png?v=${V}`;
   NAMES.forEach((n) => { const i = new Image(); i.src = url(n); });
 
