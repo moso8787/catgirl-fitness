@@ -160,7 +160,7 @@
     else { fb.style.left = '70px'; fb.style.bottom = '56px'; }
     const b = fb.getBoundingClientRect(); pan.style.left = Math.max(6, Math.min(innerWidth - 250, b.left)) + 'px'; pan.style.bottom = (innerHeight - b.top + 6) + 'px';
   }
-  placeBtn(); addEventListener('resize', placeBtn); setTimeout(placeBtn, 1500); setTimeout(placeBtn, 4000);
+  placeBtn(); if (window.__CG_HOST) setInterval(placeBtn, 1600); addEventListener('resize', placeBtn); setTimeout(placeBtn, 1500); setTimeout(placeBtn, 4000);
   fb.addEventListener('click', (e) => { e.stopPropagation(); placeBtn(); pan.hidden = !pan.hidden; });
   pan.addEventListener('click', (e) => { const b = e.target.closest('button[data-f]'); if (!b) return; pan.hidden = true; feed(b.dataset.f, false); });
   document.addEventListener('click', (e) => { if (!pan.hidden && !pan.contains(e.target) && e.target !== fb) pan.hidden = true; });

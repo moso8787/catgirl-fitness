@@ -34,6 +34,8 @@
     if (v === null || !v.trim()) return;
     try { if (v.trim() === '清除') localStorage.removeItem('cg-brain-token'); else localStorage.setItem('cg-brain-token', v.trim()); } catch (e) {}
   });
+  /* 「貓娘 ♥N」按鈕會隨好感度變寬，🎵 要跟著 🔑 的位置走，不然會疊在一起 */
+  setInterval(() => { const k = document.getElementById('cgKey'), m = document.getElementById('cgMusicBtn'); if (k && m) { const r = k.getBoundingClientRect(); if (r.width) m.style.setProperty('right', (innerWidth - r.left + 6) + 'px', 'important'); } }, 1500);
   const SRC = ['catgirl/extras.js', 'lib/pixi.min.js', 'lib/live2dcubismcore.min.js', 'lib/cubism4.min.js', 'catgirl/widget.js', 'catgirl/chat.js', 'catgirl/music.js', 'catgirl/emotes.js', 'catgirl/eat.js'];
   (function next(i) {
     if (i >= SRC.length) return;
