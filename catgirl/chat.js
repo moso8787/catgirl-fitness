@@ -114,6 +114,8 @@
   }
   function say(text, emo, silent, src) {
     clearTimeout(fadeT); clearInterval(typeT); setSrc(src);
+    if (window.__cgEmoteHold) window.__cgEmoteHold('think', false);
+    if (window.__cgEmoteText && !silent) window.__cgEmoteText(text, emo);
     const my = ++sayId;
     bub.hidden = false; bub.textContent = '';
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; speaking = false; }
@@ -352,6 +354,7 @@
     if (mode === 'user') instantAck();
     if (!tok() && !sample) { if (mode === 'user') say((window.__CG_HOST ? '還沒設定大腦喵，按右下角「🔑」貼上貓娘大腦密碼。' : '還沒設定大腦喵，按左下角「⚙ AI 設定」貼上貓娘大腦密碼。'), 'shy'); return; }
     busy = true; sendBtn.disabled = true;
+    if (window.__cgEmoteHold && mode === 'user') window.__cgEmoteHold('think', true);
     const recent = hist.slice(-10).map((m) => (m.r === 'u' ? '老大：' : '你：') + m.t).join('\n');
     const task = mode === 'user'
       ? `老大剛剛對你說：「${userText}」\n請回答他。`
@@ -369,7 +372,7 @@
         if (!r.ok) throw { code: 'bad' };
         v = await r.json();
       } else v = await sample.json(prompt, { modelTier: 'default', cache: false });
-      if (v && v.bond) bondUi(v.bond);
+      if (v && v.bond) { bondUi(v.bond); if (v.bond.up && window.__cgEmote) setTimeout(() => window.__cgEmote('heart'), 900); }
       const t = String(v && v.reply || '').trim();
       if (!t) throw { code: 'bad' };
       hist.push({ r: 'a', t });
@@ -379,13 +382,14 @@
       say(err && err.code === 'bad_token' ? (window.__CG_HOST ? '大腦密碼不對喵，按右下角「🔑」再貼一次。' : '大腦密碼不對喵，到左下角「⚙ AI 設定」再貼一次。') : err && err.code === 'rate_limited' ? '我有點累了喵，等一下再聊。' : err && err.code === 'not_granted' ? '還沒設定金鑰喵，按左下角「⚙ AI 設定」貼上金鑰。' : '剛剛沒聽清楚喵，再說一次好嗎？', 'shy');
     }
     busy = false; sendBtn.disabled = false;
+    if (window.__cgEmoteHold) window.__cgEmoteHold('think', false);
   }
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const t = inp.value.trim(); if (!t) return;
     inp.value = ''; lastAct = Date.now(); if (window.__cgCare) window.__cgCare('chat'); poke();
-    hist.push({ r: 'u', t });
+    hist.push({ r: 'u', t }); if (window.__cgEmote) window.__cgEmote('exclaim');
     bub.hidden = false; bub.textContent = '…'; clearTimeout(fadeT);
     ask('user', t);
   });
