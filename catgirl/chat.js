@@ -21,6 +21,13 @@
   ['pointerdown', 'keydown', 'touchstart'].forEach((n) => window.addEventListener(n, wakeAudio, { passive: true }));
   let typing = false, speaking = false, asked = 0, lastAct = Date.now(), fadeT = null, typeT = null;
   const BRAIN = 'https://catgirl-brain.catgirl-brain.workers.dev';
+  /* bond (好感度, shared by every page through the brain): shown as a small heart + level on the toggle button */
+  function bondUi(b) {
+    if (!b || !b.level) return;
+    const t = document.getElementById('cgToggle'); if (t) { t.textContent = '🐱 貓娘 ♥' + b.level; t.dataset.bond = b.name + (b.next ? '（' + b.points + '/' + b.next + '）' : ''); t.setAttribute('aria-label', '貓娘，好感度 ' + b.level + ' 級 ' + b.name); }
+  }
+  window.__cgBond = bondUi;
+  window.__cgBondPost = (kind) => { const k = tok(); if (!k) return; fetch(BRAIN + '/bond', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': k }, body: JSON.stringify({ kind }) }).then((r) => r.ok && r.json()).then(bondUi).catch(() => {}); };
   const tok = () => { try { return localStorage.getItem('cg-brain-token') || ''; } catch (e) { return ''; } };
   let audio = null;
   /* voice volume slider (0-100, remembered) */
@@ -66,6 +73,7 @@
     });
     const go = () => { if (window.__cgScareBusy) { setTimeout(go, 1000); return; } if (briefDue()) briefing(); else if (tok() || sample) ask('greet'); };
     setTimeout(go, 6000);
+    if (tok()) fetch(BRAIN + '/bond', { headers: { 'X-Brain-Token': tok() } }).then((r) => r.ok && r.json()).then(bondUi).catch(() => {});
     setInterval(() => { if (briefDue() && !away() && !window.__cgScareBusy) briefing(); }, 30000);
   }, 400);
 
@@ -271,7 +279,7 @@
     const d = pend.draft, A = window.__cgLogApi;
     try {
       const id = await A.add({ date: d.date, type: d.type, min: d.minutes, rounds: d.rounds, items: d.items, name: d.name, note: d.note, distance: d.distance, hr: d.hr, steps: d.steps });
-      pend = null; hideCard();
+      pend = null; hideCard(); try { window.__cgBondPost('workout'); } catch (e) {}
       const c = logCard(); c.hidden = false; c.textContent = '';
       const t = document.createElement('div'); t.style.whiteSpace = 'pre-line'; t.textContent = '✓ 已記錄\n' + logSummary(d); c.appendChild(t);
       const b = document.createElement('div'); b.className = 'lb';
@@ -355,6 +363,7 @@
         if (!r.ok) throw { code: 'bad' };
         v = await r.json();
       } else v = await sample.json(prompt, { modelTier: 'default', cache: false });
+      if (v && v.bond) bondUi(v.bond);
       const t = String(v && v.reply || '').trim();
       if (!t) throw { code: 'bad' };
       hist.push({ r: 'a', t });

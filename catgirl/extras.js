@@ -466,8 +466,10 @@
       if (!held) endGesture(5, true);
     }
   }
+  let lastBondT = 0;
   function endGesture(k, jiggle) {
     purrOn(false);
+    if (Date.now() - lastBondT > 30000 && !away() && window.__cgBondPost) { lastBondT = Date.now(); window.__cgBondPost('touch'); } /* touching her counts a little toward the bond (the brain caps it per day) */
     fxRelease(k);
     if (jiggle) { try { cg().model.motion('Breeze', undefined, 2); } catch (e) {} }
     g = null;
