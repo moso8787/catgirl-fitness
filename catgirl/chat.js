@@ -115,7 +115,7 @@
   function say(text, emo, silent, src) {
     clearTimeout(fadeT); clearInterval(typeT); setSrc(src);
     if (window.__cgEmoteHold) window.__cgEmoteHold('think', false);
-    if (window.__cgEmoteText && !silent) window.__cgEmoteText(text, emo);
+    if (window.__cgEmoteText && !window.__cgAsleep) window.__cgEmoteText(text, emo); /* 靜音時也照跳，沒聲音更需要靠符號看情緒；睡著不跳 */
     const my = ++sayId;
     bub.hidden = false; bub.textContent = '';
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; speaking = false; }
