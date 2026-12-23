@@ -116,14 +116,28 @@
     '#cgSpot i{position:absolute;display:block}' +
     '#cgSpot .cone{left:0;top:0;width:100%;height:100%;clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);filter:blur(9px);background:linear-gradient(to bottom,rgba(255,238,220,0) 0%,rgba(255,236,214,.5) 28%,rgba(255,214,228,.26) 66%,rgba(255,206,224,.1))}' +
     '#cgSpot .pool{left:2%;bottom:-2%;width:96%;height:11%;border-radius:50%;filter:blur(5px);background:radial-gradient(ellipse at center,rgba(255,236,216,.6),rgba(255,206,226,.26) 55%,rgba(255,206,226,0) 74%)}' +
+    /* 淺色背景（例如 HA 的白色頁面）上，淡淡的白光看不出來：改成較飽和的暖金＋粉紅，邊緣再帶一點點暗，讓光柱看得清楚 */
+    '#cgSpot.lt .cone{filter:blur(8px);background:linear-gradient(to bottom,rgba(255,196,110,0) 0%,rgba(255,190,100,.62) 26%,rgba(255,150,190,.42) 64%,rgba(255,140,185,.2))}' +
+    '#cgSpot.lt .pool{background:radial-gradient(ellipse at center,rgba(255,170,90,.75),rgba(255,130,180,.42) 55%,rgba(255,130,180,0) 74%)}' +
     '@keyframes cgSpotPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}' +
     '#cgSpot.pulse{animation:cgSpotPulse 1s ease-in-out infinite}';
   document.head.appendChild(stS);
+  function bgIsLight(x, y) {
+    try {
+      const parse = (c) => { const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map(parseFloat); return (p.length > 3 && p[3] === 0) ? null : p; };
+      let col = null;
+      for (const e of document.elementsFromPoint(Math.max(0, Math.min(innerWidth - 1, x)), Math.max(0, Math.min(innerHeight - 1, y)))) { if (e.id === 'cgSpot' || e.closest && e.closest('#cg')) continue; col = parse(getComputedStyle(e).backgroundColor); if (col) break; }
+      if (!col) col = parse(getComputedStyle(document.body).backgroundColor) || parse(getComputedStyle(document.documentElement).backgroundColor);
+      if (!col) return true; /* 讀不到背景（透明）：瀏覽器預設是白的 */
+      return (0.299 * col[0] + 0.587 * col[1] + 0.114 * col[2]) > 150;
+    } catch (e) { return false; }
+  }
   function showSpot(left, top, Wd, H, beat) {
     const cx = left + Wd / 2, sw = Math.max(Wd * 0.8, Math.min(Wd * 1.45, 2 * (innerWidth - cx - 6))), sh = H * 1.12; /* never wider than the room to the right edge, so it is not cut off */
     spot.style.width = sw + 'px'; spot.style.height = sh + 'px';
     spot.style.left = (cx - sw / 2) + 'px'; spot.style.top = (top - sh * 0.12) + 'px';
     spot.classList.toggle('pulse', !calm && mood >= 1); spot.style.animationDuration = (beat * 2) + 'ms'; spot.dataset.o = mood < 1 ? '.6' : '1';
+    spot.classList.toggle('lt', bgIsLight(cx, top + sh * 0.3));
     spot.hidden = false; requestAnimationFrame(() => { spot.style.opacity = spot.dataset.o || '1'; });
   }
   function hideSpot() { spot.style.opacity = '0'; setTimeout(() => { if (spot.style.opacity === '0') spot.hidden = true; }, 520); }

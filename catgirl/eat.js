@@ -2,7 +2,7 @@
    食物由程式疊在手上，咬一口缺一塊；中間咀嚼循環好幾輪，吃完冒愛心、好感度加一點（每天有上限）。
    window.__cgFeed(foodId)  餵食  /  window.__cgEatStop()  中止 */
 (() => {
-  const BASE = window.__CG_BASE || '', ART = 'eat1';
+  const BASE = window.__CG_BASE || '', ART = 'eat2';
   const FOODS = [
     { id: 'grill', name: '烤魚', re: /烤魚/, fav: 1, say: '烤魚！外皮焦焦的，最喜歡了喵～！' },
     { id: 'dried', name: '小魚乾', re: /小魚乾/, fav: 1, say: '小魚乾！香香脆脆的，我最愛了～！' },
@@ -63,7 +63,7 @@
     x.globalCompositeOperation = 'destination-out';
     (BITES[bites] || BITES[2]).forEach(([cx, cy, r]) => { x.beginPath(); x.arc(cx * w, cy * h, r * Math.min(w, h), 0, 7); x.fill(); });
     /* 缺口邊緣補一圈深色線，看起來像咬痕 */
-    x.globalCompositeOperation = 'source-atop'; x.lineWidth = Math.max(2, w * 0.03); x.strokeStyle = '#4a0f2d';
+    x.globalCompositeOperation = 'source-atop'; x.lineWidth = Math.max(2, w * 0.03); x.strokeStyle = '#96606c';
     (BITES[bites] || BITES[2]).forEach(([cx, cy, r]) => { x.beginPath(); x.arc(cx * w, cy * h, r * Math.min(w, h), 0, 7); x.stroke(); });
   }
 
