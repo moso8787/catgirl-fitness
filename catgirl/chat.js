@@ -310,7 +310,12 @@
   }
   /* returns true when the message was handled as a record request (so it is not sent to normal chat) */
   async function logFlow(t) {
-    const A = window.__cgLogApi; if (!A || !tok()) return false;
+    const A = window.__cgLogApi;
+    const EXPLICIT = /(幫我|請你|替我|給我|麻煩)?(記錄|紀錄|記一下|記起來|記下來|登記|記到|記進|存起來|存到)/;
+    if (!A || !tok()) { /* 這裡存不了：不可以讓一般聊天回「記好了」 */
+      if (!pend && EXPLICIT.test(t) && !/(查|看|問|有沒有|是不是|昨天的|之前的)/.test(t)) { sayA(!tok() ? '還沒設定大腦密碼，我現在沒辦法幫你記喔，記不到也不會騙你。先設定密碼，或直接用表單記一下喵。' : '這個地方我沒辦法幫老大寫運動紀錄，要到運動網頁跟我說，或用表單記喔，我先不騙你說記好了。', 'shy'); return true; }
+      return false;
+    }
     let prev = '';
     if (pend) {
       if (pend.stage === 'confirm' && YES.test(t)) { saveLog(); return true; }
@@ -320,7 +325,16 @@
     busy = true; sendBtn.disabled = true;
     try {
       const d = await logParse(prev, t);
-      if (d.intent !== 'log') { if (pend) { pend = null; hideCard(); } return false; }
+      if (d.intent !== 'log') {
+        const wantsLog = !pend && EXPLICIT.test(t) && !/(查|看|問|有沒有|是不是|昨天的|之前的|改|刪|刪除|修改)/.test(t);
+        if (wantsLog) { /* 明明是要記錄，只是資料不夠：問缺的那項，不要丟給一般聊天（她會亂說記好了） */
+          pend = { stage: 'ask', text: t, asks: 1 }; hideCard();
+          sayA(String(d.question || '').trim() || '好喔，老大要記什麼呢？跟我說做了什麼、幾分鐘（肌力的話是重量、次數、組數）喵。', 'neutral');
+          return true;
+        }
+        if (pend) { pend = null; hideCard(); }
+        return false;
+      }
       d.items = (Array.isArray(d.items) ? d.items : []).filter((i) => i && i.n);
       if (!/^\d{4}-\d\d-\d\d$/.test(d.date || '')) d.date = A.today();
       const miss = logMissing(d), asks = pend ? pend.asks : 0;
