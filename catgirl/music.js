@@ -246,8 +246,33 @@
   /* her own songs */
   const sas = {}, infos = {};
   let sa = null, rotI = 0; try { rotI = +localStorage.getItem('cg-song-i') || 0; } catch (e) {}
+  /* lyric subtitles: only songs whose json carries a real "lyrics" list show them */
+  const lyr = document.createElement('div'); lyr.id = 'cgLyric'; lyr.setAttribute('aria-live', 'off'); lyr.hidden = true; document.body.appendChild(lyr);
+  const stL = document.createElement('style');
+  stL.textContent = '#cgLyric{position:fixed;z-index:22;pointer-events:none;text-align:center;max-width:min(300px,calc(100vw - 16px));box-sizing:border-box;padding:5px 13px;border-radius:15px;font:700 15px/1.35 system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;color:#fff;background:rgba(28,18,40,.74);border:1px solid rgba(255,214,232,.45);text-shadow:0 1px 2px rgba(0,0,0,.7),0 0 6px rgba(0,0,0,.5);box-shadow:0 2px 10px rgba(0,0,0,.28);opacity:0;transition:opacity .25s}#cgLyric.on{opacity:1}@media (max-width:760px){#cgLyric{font-size:13px;padding:4px 10px;max-width:calc(100vw - 16px)}}';
+  document.head.appendChild(stL);
+  let lyT = 0, lyCur = -1;
+  function lyricTick() {
+    const L = song && song.lyrics;
+    if (!singing || !sa || !L || !L.length || document.hidden || cgEl.classList.contains('closed')) { lyr.classList.remove('on'); lyCur = -1; return; }
+    const t = sa.currentTime + 0.2; let i = -1;
+    for (let k = 0; k < L.length; k++) if (t >= L[k].t) i = k;
+    if (i >= 0) { const end = Math.min(L[i + 1] ? L[i + 1].t : (song.lyricEnd || L[i].t + 6), L[i].t + 7); if (t >= end) i = -1; }
+    if (i !== lyCur) { lyCur = i; if (i >= 0) { lyr.textContent = L[i].s; lyr.hidden = false; } lyr.classList.toggle('on', i >= 0); }
+    if (i >= 0) {
+      const panel = document.getElementById('cgPanel'), pr = panel ? panel.getBoundingClientRect() : null;
+      if (pr) {
+        const w = lyr.offsetWidth, h = lyr.offsetHeight;
+        lyr.style.left = Math.max(8, Math.min(innerWidth - w - 8, pr.left + pr.width / 2 - w / 2)) + 'px';
+        lyr.style.top = Math.max(8, Math.min(innerHeight - h - 8, pr.bottom - 8 - h)) + 'px';
+      }
+    }
+  }
+  function lyricStart() { clearInterval(lyT); lyCur = -1; lyT = setInterval(lyricTick, 120); }
+  function lyricStop() { clearInterval(lyT); lyr.classList.remove('on'); lyCur = -1; setTimeout(() => { if (!lyr.classList.contains('on')) lyr.hidden = true; }, 300); }
   function stopSong() {
     if (!singing) return;
+    lyricStop();
     singing = false; try { sa.pause(); } catch (e) {}
     mood = 1;
     if (!ytPlaying) setDancing(false);
@@ -297,7 +322,7 @@
       let v = 0.8; try { const x = parseFloat(localStorage.getItem('cg-vol')); if (x >= 0 && x <= 1) v = x; } catch (e) {}
       sa.volume = v; sa.currentTime = 0;
       say(sg.calm ? `好喔，輕輕唱《${sg.title}》給你聽～` : `好喔，聽我唱《${sg.title}》～`, sg.calm ? 'shy' : 'star');
-      await sa.play(); singing = true; setDancing(true);
+      await sa.play(); singing = true; setDancing(true); lyricStart();
     } catch (e) { mood = 1; say('唱不出來喵，可能是瀏覽器擋住了聲音，再按一次看看。', 'shy'); }
     return true;
   }
