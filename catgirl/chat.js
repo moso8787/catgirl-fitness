@@ -112,18 +112,26 @@
     if (!srcEl) { srcEl = document.createElement('a'); srcEl.id = 'cgSrc'; srcEl.target = '_blank'; srcEl.rel = 'noopener noreferrer'; srcEl.style.cssText = 'display:block;margin-top:4px;font-size:11px;opacity:.75;color:inherit;text-decoration:underline;word-break:break-all'; bub.parentNode.insertBefore(srcEl, bub.nextSibling); }
     if (src && /^https:\/\//.test(src.link || '')) { srcEl.href = src.link; srcEl.textContent = '🔗 來源：' + (src.src || '新聞') + ' ' + (src.date || ''); srcEl.hidden = false; srcT = setTimeout(() => { srcEl.hidden = true; }, 60000); } else srcEl.hidden = true;
   }
+  /* 日語短詞後面補（中文翻譯）：只用在對話框顯示，語音照原文唸，不唸括號 */
+  const JA = { 'おはよう': '早安', 'こんにちは': '你好', 'こんばんは': '晚安', 'ただいま': '我回來了', 'おかえり': '歡迎回來', 'やった': '太好了', 'すごい': '好厲害', 'えへへ': '嘿嘿', 'だめ': '不行', 'もう': '真是的', 'ごめんね': '對不起', 'ごめん': '對不起', 'がんばって': '加油', 'がんばれ': '加油', 'おやすみ': '晚安', 'なに': '什麼', 'にゃ': '喵', 'ありがとう': '謝謝', 'よろしく': '請多指教', 'かわいい': '可愛', 'おつかれさま': '辛苦了', 'おつかれ': '辛苦了', 'いただきます': '開動了', 'ごちそうさま': '吃飽了', 'だいすき': '最喜歡', 'うれしい': '好開心', 'たのしい': '好好玩', 'ねむい': '好睏', 'よかった': '太好了', 'まって': '等一下', 'ばいばい': '掰掰', 'またね': '待會見', 'ふぁいと': '加油', 'いってらっしゃい': '路上小心', 'いってきます': '我出門了', 'おめでとう': '恭喜', 'すき': '喜歡' };
+  const JA_RE = new RegExp('(' + Object.keys(JA).sort((x, y) => y.length - x.length).join('|') + ')([ー〜～!！?？…っッ♪♡]*)(?![（(ぁ-んァ-ヶー])', 'g');
+  function withTr(t) { return String(t).replace(JA_RE, (m, w, p, off, str) => { const after = str.slice(off + m.length); return /^[」』”"\s]*[（(]/.test(after) ? m : w + p + '（' + JA[w] + '）'; }); }
+  const stripTr = (t) => String(t).replace(/(?<=[ぁ-んァ-ヶー][!！?？〜～…。、」』”"]*)（[^）]*）/g, ''); /* 語音不唸日文後面的中文翻譯 */
+  const TEXT_FIRST = false;
   function say(text, emo, silent, src) {
+    const shown = text; text = stripTr(text); /* text = 要唸的；shown = 對話框顯示的 */
     clearTimeout(fadeT); clearInterval(typeT); setSrc(src);
     if (window.__cgEmoteHold) window.__cgEmoteHold('think', false);
     if (window.__cgEmoteText && !window.__cgAsleep) window.__cgEmoteText(text, emo); /* 靜音時也照跳，沒聲音更需要靠符號看情緒；睡著不跳 */
     const my = ++sayId;
     bub.hidden = false; bub.textContent = '';
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; speaking = false; }
-    const begin = (per) => { if (cg && EMO.includes(emo)) cg.setExp(emo, 6000); typeOut(text, per); };
+    const begin = (per) => { if (cg && EMO.includes(emo)) cg.setExp(emo, 6000); typeOut(withTr(shown), per); };
     if (voice && !silent && tok() && !away()) {
       /* fetch the voice first, then show the text, expression and play together so subtitle, voice and motion stay in sync */
       typing = false; bub.textContent = '…';
-      return speakChain(text, emo, my, begin);
+      if (TEXT_FIRST) { begin(35); return speakChain(withTr(shown), emo, my, () => {}, true); } /* 文字先出，語音好了再跟上；要還原把 TEXT_FIRST 改 false */
+      return speakChain(withTr(shown), emo, my, begin);
     }
     begin(75);
     if (voice && !silent && !away()) speak(text, emo);
@@ -133,26 +141,28 @@
   /* split a reply into sentences and fetch every voice clip at once; the first clip plays as soon as it is ready
      (short first sentence = faster first sound) and the next ones follow back to back */
   function splitText(t) {
-    let p = (t.match(/[^。！？!?～…\n]+[。！？!?～…]*/g) || [t]).map((x) => x.trim()).filter(Boolean);
+    const PU = '。！？!?～…', MK = (x) => x.replace(/[。！？!?～…]*[」』”"]?（[^）]*）/g, (m) => [...m].map((c) => { const i = PU.indexOf(c); return i < 0 ? c : String.fromCharCode(0xE000 + i); }).join('')), UM = (x) => x.replace(/[\uE000-\uE006]/g, (c) => PU[c.charCodeAt(0) - 0xE000]);
+    let p = (MK(t).match(/[^。！？!?～…\n]+[。！？!?～…]*/g) || [MK(t)]).map((x) => UM(x.trim())).filter(Boolean);
     const out = [];
     for (const x of p) { if (out.length && out[out.length - 1].replace(/[。！？!?～…]/g, '').length < 6) out[out.length - 1] += x; else out.push(x); }
     while (out.length > 1) { const l = out.pop(); out[out.length - 1] += l; }
     return out.length ? out : [t];
   }
   async function ttsUrl(text, emo) {
+    text = stripTr(text);
     try {
       const r = await fetch(BRAIN + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, emotion: emo || 'neutral', engine: ttsEngine || undefined }) });
       if (!r.ok) throw new Error('tts ' + r.status);
       return URL.createObjectURL(await r.blob());
     } catch (e) { return null; }
   }
-  async function speakChain(text, emo, my, begin) {
+  async function speakChain(text, emo, my, begin, quiet) {
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
     const parts = splitText(text), urls = parts.map((p) => ttsUrl(p, emo));
     const free = () => urls.forEach((u) => u.then((x) => { if (x) URL.revokeObjectURL(x); }));
     const first = await urls[0];
     if (my !== sayId) { free(); return false; }
-    if (!first) { begin(75); free(); return true; } /* voice failed: just show the text */
+    if (!first) { if (!quiet) begin(75); free(); return true; } /* voice failed: just show the text */
     const playOne = (url, part, prefix, startCb) => new Promise((res) => {
       if (away()) { URL.revokeObjectURL(url); res(); return; }
       const a = new Audio(url); a.volume = vol; audio = a; hookAnalyser(a);
@@ -165,15 +175,15 @@
       for (let i = 0; i < parts.length; i++) {
         const url = i === 0 ? first : await urls[i];
         if (my !== sayId) { free(); return; }
-        if (!url) { shown += parts[i]; bub.textContent = shown; typing = false; continue; }
+        if (!url) { shown += parts[i]; if (!quiet) { bub.textContent = shown; typing = false; } continue; }
         const prefix = shown;
         await playOne(url, parts[i], prefix, (ms) => {
           if (my !== sayId) return;
-          if (i === 0) begin(per(ms, parts[0].length)); else typeOut(parts[i], per(ms, parts[i].length), prefix);
+          if (i === 0) begin(per(ms, parts[0].length)); else if (!quiet) typeOut(parts[i], per(ms, parts[i].length), prefix);
         });
         shown += parts[i];
       }
-      if (my === sayId) { speaking = false; typing = false; bub.textContent = text; }
+      if (my === sayId) { speaking = false; if (!quiet) { typing = false; bub.textContent = text; } }
     };
     return new Promise((resolve) => {
       let done = false;
