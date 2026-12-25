@@ -117,6 +117,7 @@
   const JA_RE = new RegExp('(' + Object.keys(JA).sort((x, y) => y.length - x.length).join('|') + ')([ー〜～!！?？…っッ♪♡]*)(?![（(ぁ-んァ-ヶー])', 'g');
   function withTr(t) { return String(t).replace(JA_RE, (m, w, p, off, str) => { const after = str.slice(off + m.length); return /^[」』”"\s]*[（(]/.test(after) ? m : w + p + '（' + JA[w] + '）'; }); }
   const stripTr = (t) => String(t).replace(/(?<=[ぁ-んァ-ヶー][!！?？〜～…。、」』”"]*)（[^）]*）/g, ''); /* 語音不唸日文後面的中文翻譯 */
+  const TEXT_FIRST = true;
   function say(text, emo, silent, src) {
     const shown = text; text = stripTr(text); /* text = 要唸的；shown = 對話框顯示的 */
     clearTimeout(fadeT); clearInterval(typeT); setSrc(src);
@@ -129,6 +130,7 @@
     if (voice && !silent && tok() && !away()) {
       /* fetch the voice first, then show the text, expression and play together so subtitle, voice and motion stay in sync */
       typing = false; bub.textContent = '…';
+      if (TEXT_FIRST) { begin(35); return speakChain(withTr(shown), emo, my, () => {}, true); } /* 文字先出，語音好了再跟上；要還原把 TEXT_FIRST 改 false */
       return speakChain(withTr(shown), emo, my, begin);
     }
     begin(75);
@@ -154,13 +156,13 @@
       return URL.createObjectURL(await r.blob());
     } catch (e) { return null; }
   }
-  async function speakChain(text, emo, my, begin) {
+  async function speakChain(text, emo, my, begin, quiet) {
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
     const parts = splitText(text), urls = parts.map((p) => ttsUrl(p, emo));
     const free = () => urls.forEach((u) => u.then((x) => { if (x) URL.revokeObjectURL(x); }));
     const first = await urls[0];
     if (my !== sayId) { free(); return false; }
-    if (!first) { begin(75); free(); return true; } /* voice failed: just show the text */
+    if (!first) { if (!quiet) begin(75); free(); return true; } /* voice failed: just show the text */
     const playOne = (url, part, prefix, startCb) => new Promise((res) => {
       if (away()) { URL.revokeObjectURL(url); res(); return; }
       const a = new Audio(url); a.volume = vol; audio = a; hookAnalyser(a);
@@ -173,15 +175,15 @@
       for (let i = 0; i < parts.length; i++) {
         const url = i === 0 ? first : await urls[i];
         if (my !== sayId) { free(); return; }
-        if (!url) { shown += parts[i]; bub.textContent = shown; typing = false; continue; }
+        if (!url) { shown += parts[i]; if (!quiet) { bub.textContent = shown; typing = false; } continue; }
         const prefix = shown;
         await playOne(url, parts[i], prefix, (ms) => {
           if (my !== sayId) return;
-          if (i === 0) begin(per(ms, parts[0].length)); else typeOut(parts[i], per(ms, parts[i].length), prefix);
+          if (i === 0) begin(per(ms, parts[0].length)); else if (!quiet) typeOut(parts[i], per(ms, parts[i].length), prefix);
         });
         shown += parts[i];
       }
-      if (my === sayId) { speaking = false; typing = false; bub.textContent = text; }
+      if (my === sayId) { speaking = false; if (!quiet) { typing = false; bub.textContent = text; } }
     };
     return new Promise((resolve) => {
       let done = false;
