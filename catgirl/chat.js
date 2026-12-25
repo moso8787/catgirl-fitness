@@ -117,7 +117,7 @@
   const JA_RE = new RegExp('(' + Object.keys(JA).sort((x, y) => y.length - x.length).join('|') + ')([ー〜～!！?？…っッ♪♡]*)(?![（(ぁ-んァ-ヶー])', 'g');
   function withTr(t) { return String(t).replace(JA_RE, (m, w, p, off, str) => { const after = str.slice(off + m.length); return /^[」』”"\s]*[（(]/.test(after) ? m : w + p + '（' + JA[w] + '）'; }); }
   const stripTr = (t) => String(t).replace(/(?<=[ぁ-んァ-ヶー][!！?？〜～…。、」』”"]*)（[^）]*）/g, ''); /* 語音不唸日文後面的中文翻譯 */
-  const TEXT_FIRST = true;
+  const TEXT_FIRST = false;
   function say(text, emo, silent, src) {
     const shown = text; text = stripTr(text); /* text = 要唸的；shown = 對話框顯示的 */
     clearTimeout(fadeT); clearInterval(typeT); setSrc(src);
