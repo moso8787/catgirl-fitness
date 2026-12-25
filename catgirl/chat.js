@@ -129,7 +129,7 @@
     if (voice && !silent && tok() && !away()) {
       /* fetch the voice first, then show the text, expression and play together so subtitle, voice and motion stay in sync */
       typing = false; bub.textContent = '…';
-      return speakChain(text, emo, my, begin);
+      return speakChain(withTr(shown), emo, my, begin);
     }
     begin(75);
     if (voice && !silent && !away()) speak(text, emo);
@@ -139,13 +139,15 @@
   /* split a reply into sentences and fetch every voice clip at once; the first clip plays as soon as it is ready
      (short first sentence = faster first sound) and the next ones follow back to back */
   function splitText(t) {
-    let p = (t.match(/[^。！？!?～…\n]+[。！？!?～…]*/g) || [t]).map((x) => x.trim()).filter(Boolean);
+    const PU = '。！？!?～…', MK = (x) => x.replace(/[。！？!?～…]*[」』”"]?（[^）]*）/g, (m) => [...m].map((c) => { const i = PU.indexOf(c); return i < 0 ? c : String.fromCharCode(0xE000 + i); }).join('')), UM = (x) => x.replace(/[\uE000-\uE006]/g, (c) => PU[c.charCodeAt(0) - 0xE000]);
+    let p = (MK(t).match(/[^。！？!?～…\n]+[。！？!?～…]*/g) || [MK(t)]).map((x) => UM(x.trim())).filter(Boolean);
     const out = [];
     for (const x of p) { if (out.length && out[out.length - 1].replace(/[。！？!?～…]/g, '').length < 6) out[out.length - 1] += x; else out.push(x); }
     while (out.length > 1) { const l = out.pop(); out[out.length - 1] += l; }
     return out.length ? out : [t];
   }
   async function ttsUrl(text, emo) {
+    text = stripTr(text);
     try {
       const r = await fetch(BRAIN + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ text, emotion: emo || 'neutral', engine: ttsEngine || undefined }) });
       if (!r.ok) throw new Error('tts ' + r.status);
