@@ -115,15 +115,17 @@
   /* 日語短詞後面補（中文翻譯）：只用在對話框顯示，語音照原文唸，不唸括號 */
   const JA = { 'おはよう': '早安', 'こんにちは': '你好', 'こんばんは': '晚安', 'ただいま': '我回來了', 'おかえり': '歡迎回來', 'やった': '太好了', 'すごい': '好厲害', 'えへへ': '嘿嘿', 'だめ': '不行', 'もう': '真是的', 'ごめんね': '對不起', 'ごめん': '對不起', 'がんばって': '加油', 'がんばれ': '加油', 'おやすみ': '晚安', 'なに': '什麼', 'にゃ': '喵', 'ありがとう': '謝謝', 'よろしく': '請多指教', 'かわいい': '可愛', 'おつかれさま': '辛苦了', 'おつかれ': '辛苦了', 'いただきます': '開動了', 'ごちそうさま': '吃飽了', 'だいすき': '最喜歡', 'うれしい': '好開心', 'たのしい': '好好玩', 'ねむい': '好睏', 'よかった': '太好了', 'まって': '等一下', 'ばいばい': '掰掰', 'またね': '待會見', 'ふぁいと': '加油', 'いってらっしゃい': '路上小心', 'いってきます': '我出門了', 'おめでとう': '恭喜', 'すき': '喜歡' };
   const JA_RE = new RegExp('(' + Object.keys(JA).sort((x, y) => y.length - x.length).join('|') + ')([ー〜～!！?？…っッ♪♡]*)(?![（(ぁ-んァ-ヶー])', 'g');
-  function withTr(t) { return String(t).replace(JA_RE, (m, w, p, off, str) => { const after = str.slice(off + m.length); return /^\s*[（(]/.test(after) ? m : w + p + '（' + JA[w] + '）'; }); }
+  function withTr(t) { return String(t).replace(JA_RE, (m, w, p, off, str) => { const after = str.slice(off + m.length); return /^[」』”"\s]*[（(]/.test(after) ? m : w + p + '（' + JA[w] + '）'; }); }
+  const stripTr = (t) => String(t).replace(/(?<=[ぁ-んァ-ヶー][!！?？〜～…。、」』”"]*)（[^）]*）/g, ''); /* 語音不唸日文後面的中文翻譯 */
   function say(text, emo, silent, src) {
+    const shown = text; text = stripTr(text); /* text = 要唸的；shown = 對話框顯示的 */
     clearTimeout(fadeT); clearInterval(typeT); setSrc(src);
     if (window.__cgEmoteHold) window.__cgEmoteHold('think', false);
     if (window.__cgEmoteText && !window.__cgAsleep) window.__cgEmoteText(text, emo); /* 靜音時也照跳，沒聲音更需要靠符號看情緒；睡著不跳 */
     const my = ++sayId;
     bub.hidden = false; bub.textContent = '';
     if (audio) { try { audio.pause(); } catch (e) {} audio = null; speaking = false; }
-    const begin = (per) => { if (cg && EMO.includes(emo)) cg.setExp(emo, 6000); typeOut(withTr(text), per); };
+    const begin = (per) => { if (cg && EMO.includes(emo)) cg.setExp(emo, 6000); typeOut(withTr(shown), per); };
     if (voice && !silent && tok() && !away()) {
       /* fetch the voice first, then show the text, expression and play together so subtitle, voice and motion stay in sync */
       typing = false; bub.textContent = '…';
