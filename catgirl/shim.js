@@ -50,6 +50,7 @@
   /* ---------- AI ---------- */
   const cfg = () => Object.assign({ provider: 'gemini', key: '', model: '' }, rd(AIK, {}));
   const DEF = { gemini: 'gemini-3.5-flash-lite', deepseek: 'deepseek-chat' };
+  const DS_VISION = 'deepseek-flash';   // the DeepSeek model that accepts images (deepseek-chat is text only)
   const mkErr = (code, text) => { const e = { code }; if (text) e.text = text; return e; };
 
   async function sse(res, onChunk) {
@@ -67,20 +68,37 @@
     }
   }
 
+  /* image file -> {mime, data(base64)}, shrunk so phone screenshots upload quickly */
+  async function readImage(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const im = new Image();
+      await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = url; });
+      const k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      return { mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.9).split(',')[1] };
+    } catch (e) { throw mkErr('bad_image'); } finally { URL.revokeObjectURL(url); }
+  }
+
+  /* opts.images: image files sent along with the last message */
   async function run(msgs, opts, wantJson) {
     const c = cfg();
     if (!c.key) throw mkErr('not_granted');
-    const model = c.model || DEF[c.provider] || DEF.gemini;
+    const imgs = await Promise.all(((opts && opts.images) || []).map(readImage));
+    const model = imgs.length && c.provider === 'deepseek' ? DS_VISION : c.model || DEF[c.provider] || DEF.gemini;
+    const withImgs = (i) => imgs.length && i === msgs.length - 1;
     const onText = opts && opts.onText;
     const stream = !!onText && !wantJson;
     let res;
     try {
       if (c.provider === 'deepseek') {
-        const body = { model, stream, messages: msgs.map((m) => ({ role: m.role, content: m.content })) };
-        if (wantJson) body.response_format = { type: 'json_object' };
+        const body = { model, stream, messages: msgs.map((m, i) => ({ role: m.role, content: withImgs(i) ? [...imgs.map((g) => ({ type: 'image_url', image_url: { url: 'data:' + g.mime + ';base64,' + g.data } })), { type: 'text', text: m.content }] : m.content })) };
+        if (wantJson && !imgs.length) body.response_format = { type: 'json_object' };
         res = await fetch('https://api.deepseek.com/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key }, body: JSON.stringify(body) });
       } else {
-        const body = { contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) };
+        const body = { contents: msgs.map((m, i) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [...(withImgs(i) ? imgs.map((g) => ({ inline_data: { mime_type: g.mime, data: g.data } })) : []), { text: m.content }] })) };
         if (wantJson) body.generationConfig = { responseMimeType: 'application/json' };
         const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + (stream ? ':streamGenerateContent?alt=sse' : ':generateContent');
         res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': c.key }, body: JSON.stringify(body) });
