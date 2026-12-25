@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f172a">
 <title>我的運動紀錄</title>
-<script src="catgirl/shim.js"></script>
+<script src="catgirl/shim.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -148,7 +148,7 @@ td.n{font-weight:500}.mt{color:var(--mut);font-size:13px;font-weight:400}
 <div class="wrap">
 <header>
 <div><div class="date" id="today"></div><h1 id="hello">你好</h1><p class="sub"><span id="status">連線中…</span></p></div>
-<div class="row" style="margin-top:0"><button id="arrBtn">調整版面</button><button class="pri" id="startBtn">▶ 開始記錄</button></div>
+<div class="row" style="margin-top:0"><button id="arrBtn">調整版面</button><button id="imTop">📷 上傳截圖</button><button class="pri" id="startBtn">▶ 開始記錄</button></div>
 </header>
 
 <div class="arrbar" id="arrBar" hidden>拖曳卡片，或用 ↑ ↓ 移動位置，也可以改寬度。<button class="sm" id="arrReset">恢復預設版面</button><button class="pri sm" id="arrDone">完成</button></div>
@@ -195,7 +195,7 @@ td.n{font-weight:500}.mt{color:var(--mut);font-size:13px;font-weight:400}
 
 <section data-k="form" class="card s12" id="form" aria-labelledby="nw">
 <h2 id="nw">記錄一次運動</h2>
-<div class="paste"><label for="fPaste">照教練的建議做了？把那段內容貼進來，會幫你填好下面的表單</label><textarea id="fPaste" placeholder="例如：順序建議（2 輪）：站姿側平舉 5 kg×15、阿諾肩推 2.5～5 kg×12…"></textarea><div class="row" style="margin-top:8px"><button class="pri sm" id="psGo">幫我填入</button><span class="msg" id="pasteMsg" role="status"></span></div></div>
+<div class="paste"><label for="fPaste">照教練的建議做了，或有 Apple Watch 的截圖？貼上文字或上傳截圖，會幫你填好下面的表單</label><textarea id="fPaste" placeholder="例如：順序建議（2 輪）：站姿側平舉 5 kg×15、阿諾肩推 2.5～5 kg×12…"></textarea><div class="row" style="margin-top:8px"><button class="pri sm" id="psGo">幫我填入</button><button class="sm" id="imGo">📷 上傳截圖</button><input type="file" id="imIn" accept="image/*" aria-label="選擇運動截圖" hidden><span class="msg" id="pasteMsg" role="status"></span></div></div>
 <div class="types" id="types" role="group" aria-label="運動類型"></div>
 <div class="g2">
 <div><label for="fDate">日期 <b id="fDow" style="color:var(--cy)"></b></label><input type="date" id="fDate"></div>
@@ -637,6 +637,12 @@ $('cChips').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if
 /* paste the coach's plan -> fill the log form */
 const snapKg=k=>KG.reduce((b,x)=>Math.abs(x-k)<Math.abs(b-k)?x:b,0);
 function findPlan(n){for(const t of STR){const p=plan[t].find(x=>x.n===n);if(p)return p}return null}
+function fillItems(v){
+  if(!isStr(v.type))return;
+  const its=(Array.isArray(v.items)?v.items:[]).filter(i=>i&&i.n).map(i=>{const n=String(i.n).trim(),p=findPlan(n);return{n,tgt:p?p.tgt:'',up:p?p.up:0,m:p?p.m:(i.m==='both'?'both':'one'),kg:snapKg(+i.kg||0),reps:Math.max(0,Math.round(+i.reps||0)),done:true}});
+  if(its.length)buildEx(its);
+  const r=Math.round(+v.rounds||0);if(r>=1&&r<=4)$('fRnd').value=String(r);
+}
 async function fillFromText(txt){
   const m=$('pasteMsg');
   if(!txt){m.textContent='先把教練給的內容貼進來';$('fPaste').focus();return}
@@ -647,11 +653,7 @@ async function fillFromText(txt){
     const v=await sample.json(`把下面這段健身教練給的訓練內容，整理成一筆訓練紀錄的草稿。只回傳 JSON，格式：\n{"type":"${Object.keys(TL).join('|')} 其中一個","rounds":輪數（1 到 4，沒寫就 1）,"minutes":總分鐘數（沒寫就 0）,"items":[{"n":"動作名稱","kg":數字,"reps":數字,"m":"one 或 both"}],"note":"40 字以內，記下教練提醒的重點，例如組間休息、動作要點"}\n規則：\n・type 依內容判斷，例如練肩就是 shoulder。\n・動作名稱盡量對應到下面清單裡的名稱（例如「阿諾肩推」對到「站姿阿諾肩推」），對不到就用原文名稱。\n・暖身組、活動度、伸展不要放進 items。\n・kg 只能是 0、2.5、5、7.5、10、12.5，徒手填 0。寫成範圍（例如 2.5～5 kg）時，取教練說的主要重量；看不出來就取較輕的。\n・m：單手各拿一顆填 one，雙手握一顆（例如高腳杯深蹲、仰臥上拉）填 both。\n・reps 填次數；計時的動作填秒數。\n\n他的動作清單：\n${lists}\n\n教練給的內容：\n${txt}`,{modelTier:'default',cache:false});
     if(!v||typeof v!=='object'||!TL[v.type])throw{code:'bad'};
     setType(v.type);
-    if(isStr(v.type)){
-      const its=(Array.isArray(v.items)?v.items:[]).filter(i=>i&&i.n).map(i=>{const n=String(i.n).trim(),p=findPlan(n);return{n,tgt:p?p.tgt:'',up:p?p.up:0,m:p?p.m:(i.m==='both'?'both':'one'),kg:snapKg(+i.kg||0),reps:Math.max(0,Math.round(+i.reps||0)),done:true}});
-      if(its.length)buildEx(its);
-      const r=Math.round(+v.rounds||0);if(r>=1&&r<=4)$('fRnd').value=String(r);
-    }
+    fillItems(v);
     if(+v.minutes>0)$('fMin').value=Math.round(+v.minutes);
     if(v.note)$('fNote').value=String(v.note);
     dirty=true;m.textContent='填好了。照你實際做的改一改，再按下面的「儲存這次紀錄」。';
@@ -660,6 +662,33 @@ async function fillFromText(txt){
   b.disabled=false;
 }
 $('psGo').addEventListener('click',()=>fillFromText($('fPaste').value.trim()));
+
+/* upload a workout screenshot (Apple Watch etc.) -> fill the log form */
+let imgNote='';
+['imGo','imTop'].forEach(i=>$(i).addEventListener('click',()=>$('imIn').click()));
+$('imIn').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)fillFromImage(f)});
+async function fillFromImage(f){
+  const m=$('pasteMsg');$('form').scrollIntoView({behavior:'smooth'});
+  if(!sample){m.textContent='這個畫面目前用不了 AI，沒辦法讀截圖。';return}
+  $('imGo').disabled=$('imTop').disabled=true;m.textContent='讀取截圖中…';
+  try{
+    const lists=STR.map(t=>`${t}（${TL[t]}）：${plan[t].map(p=>p.n).join('、')}`).join('\n');
+    const v=await sample.json(`這是一張運動紀錄的截圖（可能是 Apple Watch 的體能訓練、其他健身 App，或教練給的菜單）。把它整理成一筆訓練紀錄的草稿。今天是 ${ymd(new Date())}。只回傳 JSON，格式：\n{"type":"${Object.keys(TL).join('|')} 其中一個","name":"截圖上的運動名稱","date":"YYYY-MM-DD，用截圖上的日期，看不到就用今天","minutes":總分鐘數（四捨五入）,"dist":公里數或 0,"hr":平均心率或 0,"hrMax":最高心率或 0,"steps":步數或 0,"rounds":輪數或 1,"items":[{"n":"動作名稱","kg":數字,"reps":數字,"m":"one 或 both"}],"note":"60 字以內"}\n規則：\n・室外步行、室內步行、健走用 walk；跑步、慢跑、跑走用 cardio；瑜伽用 yoga；皮拉提斯用 pilates；核心訓練用 core；伸展用 stretch；啞鈴肌力訓練依部位選；其他用 other。\n・minutes 用體能訓練時間，不要用螢幕最上方的手機時鐘。\n・note 記下截圖上有、但上面沒有欄位的數字，例如時間段、平均配速、動態和總大卡、爬升高度。\n・items 只有肌力訓練才填，其他給空陣列。動作名稱盡量對應到下面的清單；kg 只能是 0、2.5、5、7.5、10、12.5；暖身組不要放。\n・看不到的數字填 0，不要猜。如果圖片不是運動紀錄，回傳 {"type":"none"}。\n\n他的動作清單：\n${lists}`,{images:[f],modelTier:'default',cache:false});
+    if(v&&v.type==='none')throw{code:'not_workout'};
+    if(!v||typeof v!=='object'||!TL[v.type])throw{code:'bad'};
+    ['fDist','fHr','fHrMax','fSteps','fName'].forEach(i=>$(i).value='');
+    setType(v.type);fillItems(v);
+    $('fDate').value=/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')&&dow(v.date)?v.date:ymd(new Date());$('fDow').textContent=dow($('fDate').value);
+    const num=(id,x)=>{$(id).value=x>0?x:''};
+    num('fMin',Math.round(+v.minutes));num('fDist',Math.round(+v.dist*100)/100);num('fHr',Math.round(+v.hr));num('fHrMax',Math.round(+v.hrMax));num('fSteps',Math.round(+v.steps));
+    if(v.name)$('fName').value=String(v.name);
+    const own=$('fNote').value.replace(imgNote,'').trim();imgNote=v.note?String(v.note).trim():'';$('fNote').value=[own,imgNote].filter(Boolean).join('\n');
+    dirty=true;
+    const dup=rows.some(r=>r.date===$('fDate').value&&r.type===v.type);
+    m.textContent=(dup?`注意：${$('fDate').value} 已經有一筆「${TL[v.type]}」，確認不是同一筆再存。`:'')+'填好了，看一下數字對不對，再按下面的「儲存這次紀錄」。';
+  }catch(err){const c=err&&err.code;m.textContent=c==='rate_limited'?'現在太忙，過幾分鐘再試一次。':c==='not_granted'?'AI 金鑰還沒設定或不能用，按左下角「⚙ AI 設定」檢查金鑰。':c==='network'?'連不上 AI，檢查網路後再試一次。':c==='bad_image'?'這個檔案打不開，請換成 PNG 或 JPG 截圖。':c==='not_workout'?'這張圖看起來不是運動紀錄，換一張試試。':'這張截圖沒有讀成功，再試一次，或把數字打在上面的框裡按「幫我填入」。'}
+  $('imGo').disabled=$('imTop').disabled=false;
+}
 $('chat').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(!b)return;const t=((chat[+b.dataset.use]||{}).content||'').trim();$('fPaste').value=t;$('form').scrollIntoView({behavior:'smooth'});fillFromText(t)});
 let cArm=null;
 $('cClear').addEventListener('click',async()=>{
