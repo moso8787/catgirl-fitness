@@ -225,7 +225,7 @@
     let rows = [];
     try { rows = window.__cgRows ? window.__cgRows() : []; } catch (e) {}
     const since = new Date(Date.now() - 13 * 864e5).toISOString().slice(0, 10);
-    const lines = rows.filter((r) => r.date >= since).slice(0, 12).map((r) => `${r.date} ${r.type} ${r.min || ''}分鐘 疼痛${r.pain || 0}/10${r.spot ? ' ' + r.spot : ''}${r.note ? ' 備註:' + r.note : ''}`).join('\n') || '（最近兩週沒有運動紀錄）';
+    const lines = rows.filter((r) => r.date >= since).slice(0, 12).map((r) => `${r.date} ${r.type} ${r.min || ''}分鐘${r.sore != null ? ` 肌肉痠痛${r.sore}/10${r.soreSpot ? ' ' + r.soreSpot : ''}` : ''} 疼痛${r.pain || 0}/10${r.spot ? ' ' + r.spot : ''}${r.note ? ' 備註:' + r.note : ''}`).join('\n') || '（最近兩週沒有運動紀錄）';
     const n = new Date();
     const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`, did = rows.some((r) => r.date === today);
     return `今天${did ? '已經有' : '還沒有'}運動紀錄。今天你已經主動找老大聊過／催過 ${nagKey()} 次（一天上限 2 次，達上限就不要再主動催）。現在是 ${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()} ${n.getHours()}:${String(n.getMinutes()).padStart(2, '0')}。老大最近的運動紀錄：\n${lines}`;
@@ -277,7 +277,7 @@
     const c = logCard(); if (!c || !pend) return;
     c.hidden = false; c.textContent = '';
     const t = document.createElement('div'); t.style.whiteSpace = 'pre-line'; t.textContent = logSummary(pend.draft); c.appendChild(t);
-    const sm = document.createElement('small'); sm.textContent = '疼痛先記 0，存好可以到歷史紀錄修改'; c.appendChild(sm);
+    const sm = document.createElement('small'); sm.textContent = '疼痛先記 0、痠痛先不記，存好可以到歷史紀錄修改'; c.appendChild(sm);
     const b = document.createElement('div'); b.className = 'lb';
     const ok = document.createElement('button'); ok.className = 'pri'; ok.textContent = '存'; ok.onclick = () => saveLog();
     const no = document.createElement('button'); no.textContent = '取消'; no.onclick = () => { pend = null; hideCard(); sayA('好，我先不記喔。', 'neutral'); };
@@ -433,8 +433,8 @@
     const ago = Math.round((new Date(today) - new Date(lastD)) / 864e5);
     const mins = wk.reduce((a, r) => a + (+r.min || 0), 0);
     const types = {}; wk.forEach((r) => { if (r.type) types[r.type] = (types[r.type] || 0) + 1; });
-    const spots = {}; rows.filter((r) => r.date >= day(13) && r.spot).forEach((r) => { spots[r.spot] = (spots[r.spot] || 0) + 1; });
-    return `最近 7 天運動 ${wk.length} 次共 ${mins} 分鐘` + (Object.keys(types).length ? '（' + Object.entries(types).map(([k, v]) => k + v + '次').join('、') + '）' : '') + `；今天${rows.some((r) => r.date === today) ? '已經有' : '還沒有'}運動紀錄；上次運動是 ${ago <= 0 ? '今天' : ago + ' 天前'}` + (Object.keys(spots).length ? `；近兩週有記錄的痠痛部位：${Object.keys(spots).join('、')}` : '') + `；總共 ${rows.length} 筆紀錄。`;
+    const spots = {}; rows.filter((r) => r.date >= day(13)).forEach((r) => { [r.spot, r.soreSpot].filter(Boolean).forEach((s) => { spots[s] = (spots[s] || 0) + 1; }); });
+    return `最近 7 天運動 ${wk.length} 次共 ${mins} 分鐘` + (Object.keys(types).length ? '（' + Object.entries(types).map(([k, v]) => k + v + '次').join('、') + '）' : '') + `；今天${rows.some((r) => r.date === today) ? '已經有' : '還沒有'}運動紀錄；上次運動是 ${ago <= 0 ? '今天' : ago + ' 天前'}` + (Object.keys(spots).length ? `；近兩週有記錄的痠痛或疼痛部位：${Object.keys(spots).join('、')}` : '') + `；總共 ${rows.length} 筆紀錄。`;
   }
   function englishSummary() {
     try {
