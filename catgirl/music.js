@@ -242,8 +242,8 @@
     if (otherStage()) { lWait = setTimeout(listenShow, 300); return; } /* she is still waking up / finishing something: wait, so two of her are never on screen */
     if (lShown) return;
     lShown = true; clearTimeout(lHide); placeListen();
-    hEl.hidden = false; showFrame(calm ? 0 : Math.max(0, lIdx), false);
-    requestAnimationFrame(() => { hEl.style.opacity = '1'; });
+    hEl.style.transition = 'none'; hEl.style.opacity = '0'; hEl.hidden = false; showFrame(calm ? 0 : Math.max(0, lIdx), false);
+    requestAnimationFrame(() => { hEl.style.transition = 'opacity .4s'; hEl.style.opacity = '1'; });
     cgEl.classList.add('listening2');
     if (!calm) listenLoop();
   }
@@ -261,8 +261,9 @@
     if (!listening) return;
     listening = false; window.__cgListening = false; window.__cgMusic = dancing;
     clearTimeout(lT); lShown = false;
-    hEl.style.opacity = '0'; cgEl.classList.remove('listening2');
-    clearTimeout(lHide); lHide = setTimeout(() => { if (!lShown) { hEl.hidden = true; hImgs.forEach((x) => { x.style.transition = 'none'; x.style.opacity = '0'; }); lIdx = -1; } }, now ? 0 : 450);
+    /* swap straight back to Live2D with no cross-fade, so there is never a moment with two of her on screen */
+    hEl.style.transition = 'none'; hEl.style.opacity = '0'; hEl.hidden = true; cgEl.classList.remove('listening2');
+    clearTimeout(lHide); hImgs.forEach((x) => { x.style.transition = 'none'; x.style.opacity = '0'; }); lIdx = -1;
   }
   function endListenSoon(ms) { clearTimeout(lEnd); lEnd = setTimeout(() => { if (!ytPlaying) endListen(); }, ms); }
 
