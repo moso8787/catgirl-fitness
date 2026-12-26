@@ -115,7 +115,7 @@
   /* 日語短詞後面補（中文翻譯）：只用在對話框顯示，語音照原文唸，不唸括號 */
   const JA = { 'おはよう': '早安', 'こんにちは': '你好', 'こんばんは': '晚安', 'ただいま': '我回來了', 'おかえり': '歡迎回來', 'やった': '太好了', 'すごい': '好厲害', 'えへへ': '嘿嘿', 'だめ': '不行', 'もう': '真是的', 'ごめんね': '對不起', 'ごめん': '對不起', 'がんばって': '加油', 'がんばれ': '加油', 'おやすみ': '晚安', 'なに': '什麼', 'にゃ': '喵', 'ありがとう': '謝謝', 'よろしく': '請多指教', 'かわいい': '可愛', 'おつかれさま': '辛苦了', 'おつかれ': '辛苦了', 'いただきます': '開動了', 'ごちそうさま': '吃飽了', 'だいすき': '最喜歡', 'うれしい': '好開心', 'たのしい': '好好玩', 'ねむい': '好睏', 'よかった': '太好了', 'まって': '等一下', 'ばいばい': '掰掰', 'またね': '待會見', 'ふぁいと': '加油', 'いってらっしゃい': '路上小心', 'いってきます': '我出門了', 'おめでとう': '恭喜', 'すき': '喜歡' };
   const JA_RE = new RegExp('(' + Object.keys(JA).sort((x, y) => y.length - x.length).join('|') + ')([ー〜～!！?？…っッ♪♡]*)(?![（(ぁ-んァ-ヶー])', 'g');
-  function withTr(t) { return String(t).replace(JA_RE, (m, w, p, off, str) => { const after = str.slice(off + m.length); return /^[」』”"\s]*[（(]/.test(after) ? m : w + p + '（' + JA[w] + '）'; }); }
+  function withTr(t) { return String(t).replace(JA_RE, (m, w, p, off, str) => { const after = str.slice(off + m.length); return /^[ー〜～!！?？…っッ♪♡」』”"\s]*[（(]/.test(after) ? m : w + p + '（' + JA[w] + '）'; }); }
   const stripTr = (t) => String(t).replace(/(?<=[ぁ-んァ-ヶー][!！?？〜～…。、」』”"]*)（[^）]*）/g, ''); /* 語音不唸日文後面的中文翻譯 */
   const TEXT_FIRST = false;
   function say(text, emo, silent, src) {
@@ -364,6 +364,15 @@
       return true;
     } finally { busy = false; sendBtn.disabled = false; }
   }
+  const SONG_SAY = /(播|放|唱|來)[^，、]{0,10}(歌|音樂)|歌[^，、]{0,4}(給你|陪你)/, SONG_NO = /要不要|想不想|要我|嗎|不(要|用|會|想)|沒|\?|？|可以/;
+  async function playYTSay(ut) {
+    if (!window.__cgPlayYT) { say('這裡不能放 YouTube 的歌喵，只有運動紀錄網頁可以。', 'shy'); return false; }
+    const r = await window.__cgPlayYT(ut);
+    if (r === 'ok') return true;
+    say(r === 'error' ? '這首歌不讓別的網站嵌入播放喵（YouTube 的限制），老大換一首連結貼給我好嗎？' : r === 'nolink' ? '我不能自己搜歌喵，老大先把 YouTube Music 的歌曲或播放清單連結貼給我（直接貼在這裡，或按左下角 🎵 貼上），之後我就能幫你放了。' : '放不出來喵…可能是瀏覽器擋住自動播放（請按左下角 🎵 面板裡影片的播放鍵一次），也可能是私人／不存在的歌單，或 YouTube 不讓外部網頁播。', 'shy');
+    return false;
+  }
+  const songHint = () => (window.__cgSing ? '\n「唱歌」是唱你自己的歌（早安、運動、晚安）；「放歌／播歌」是播老大貼的 YouTube Music 連結，你不能自己搜歌。' + (window.__cgHasYT && window.__cgHasYT() ? '老大已存了連結，他要你放歌時你可以答應。' : '目前老大還沒貼連結，他要你放歌時，請他把 YouTube Music 的連結貼給你，不要說你在播。') : '');
   async function ask(mode, userText) {
     if (busy) return;
     if (mode === 'user' && window.__cgSing) {
@@ -371,6 +380,8 @@
       const stopRe = /(不要|別|不用|先)(再)?(跳|唱)(舞|歌)?了?|停止(跳舞|唱歌|播放)|停下來|^[\s，。！!~]*停[\s。！!~啦喔喵了]*$|stop/i;
       if (stopRe.test(ut) && (window.__cgMusic || window.__cgMusicOn)) { window.__cgMusicStop && window.__cgMusicStop(); return; }
       if (/跳(一|個|支|首)?(支|個|首)?舞|來(一)?支舞|dance/i.test(ut) && !/(不要|別|不用)跳/.test(ut)) { window.__cgDanceNow ? window.__cgDanceNow() : window.__cgSing(); return; }
+      if (/^[\s，。！!~]*(下一首|下一個|換(一)?首|跳過|next)/i.test(ut) && window.__cgYTNext && window.__cgYTNext()) { say(window.__cgYTList && window.__cgYTList() ? '好，下一首喵～' : '好，換下一首～', 'happy'); return; }
+      if (/(放|播)[^，。！？]{0,8}(歌|音樂|music|youtube)|(放|播)音樂|youtube\.com|youtu\.be/i.test(ut) && !/唱/.test(ut) && !/(不要|別|不用)(再)?(放|播)/.test(ut)) { playYTSay(ut); return; }
       if (/唱.{0,8}歌|來(一)?首歌|唱(老大|動起來|晚安|早安)|sing/i.test(ut) && !/(不要|別|不用)唱/.test(ut)) { window.__cgSing(ut); return; }
     }
     if (mode === 'user' && userText && window.__cgFeedText && window.__cgFeedText(userText)) return;
@@ -393,7 +404,7 @@
       if (tok()) {
         const msgs = hist.slice(-10).map((m) => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t }));
         if (mode !== 'user') msgs.push({ role: 'user', content: '（系統提示，不是老大說的話）' + task });
-        const r = await fetch(BRAIN + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ source: 'fitness-web', context: ctx() + '\n你住在老大運動紀錄網頁的右下角，回覆最多兩句。', messages: msgs }) });
+        const r = await fetch(BRAIN + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brain-Token': tok() }, body: JSON.stringify({ source: 'fitness-web', context: ctx() + '\n你住在老大運動紀錄網頁的右下角，回覆最多兩句。' + songHint(), messages: msgs }) });
         if (r.status === 401) throw { code: 'bad_token' };
         if (!r.ok) throw { code: 'bad' };
         v = await r.json();
@@ -404,6 +415,17 @@
       hist.push({ r: 'a', t });
       const started = say(t.slice(0, 120), v.emotion, false, v.source);
       Promise.resolve(started).then((ok) => { if (ok !== false && window.__cgAct && v.action) window.__cgAct(v.action); });
+      /* she said she'd sing (her own song) or play a song (YouTube link) -> really do it after she finishes talking */
+      const songLine = stripTr(t).split(/[。！？!?\n]/).filter((x) => /歌|音樂/.test(x) && !SONG_NO.test(x)).join('。');
+      const wantSing = window.__cgSing && !window.__cgMusic && (v.action === 'sing' || /唱[^，、]{0,10}歌|歌[^，、]{0,4}(給你|陪你)/.test(songLine) && /唱/.test(songLine));
+      const wantPlay = !wantSing && window.__cgPlayYT && !window.__cgMusic && SONG_SAY.test(songLine);
+      if (wantSing || wantPlay) {
+        Promise.resolve(started).then(async () => {
+          for (let i = 0; i < 100 && speaking; i++) await new Promise((r) => setTimeout(r, 200));
+          if (window.__cgMusic || window.__cgAsleep) return;
+          if (wantSing) window.__cgSing(t); else playYTSay('');
+        });
+      }
     } catch (err) {
       say(err && err.code === 'bad_token' ? (window.__CG_HOST ? '大腦密碼不對喵，按右下角「🔑」再貼一次。' : '大腦密碼不對喵，到左下角「⚙ AI 設定」再貼一次。') : err && err.code === 'rate_limited' ? '我有點累了喵，等一下再聊。' : err && err.code === 'not_granted' ? '還沒設定金鑰喵，按左下角「⚙ AI 設定」貼上金鑰。' : '剛剛沒聽清楚喵，再說一次好嗎？', 'shy');
     }

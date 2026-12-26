@@ -16,7 +16,7 @@
   const $ = (id) => document.getElementById(id);
   let bpm = 110; try { const b = +localStorage.getItem('cg-bpm'); if (b >= 60 && b <= 200) bpm = b; } catch (e) {}
   let dancing = false, singing = false, mood = 1, ytPlaying = false, amp = 0, hooked = false;
-  let yt = null, ytReady = false, pendingLoad = null, song = null, actx = null, ana = null, fbuf = null, fastE = 0, slowE = 0, lvl = 0;
+  let ytErr = 0, errCount = 0, curList = false, yt = null, ytReady = false, pendingLoad = null, song = null, actx = null, ana = null, fbuf = null, fastE = 0, slowE = 0, lvl = 0;
 
   const st = document.createElement('style');
   st.textContent =
@@ -221,20 +221,42 @@
       width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0 },
       events: {
         onReady: () => { ytReady = true; if (pendingLoad) { go(pendingLoad); pendingLoad = null; } },
+        onError: (e) => { /* in a playlist, skip songs that can't be embedded; give up only when a whole run of them fails */
+          if (curList && yt) { errCount++; let n = 5; try { n = Math.max(3, Math.min(12, (yt.getPlaylist() || []).length || 5)); } catch (x) {} if (errCount >= n) ytErr = e.data; else { try { yt.nextVideo(); } catch (x) { ytErr = e.data; } } } else ytErr = e.data;
+        },
         onStateChange: (e) => {
           const playing = e.data === 1;
-          ytPlaying = playing;
+          ytPlaying = playing; if (playing) errCount = 0;
           if (playing) { stopSong(); setDancing(true); } else if (e.data === 2 || e.data === 0) { if (!singing) setDancing(false); }
         },
       },
     });
   }
   function go(p) {
+    curList = !!p.list; errCount = 0;
     if (p.list) yt.loadPlaylist({ list: p.list, listType: 'playlist', index: 0 });
     else yt.loadVideoById(p.v);
   }
   const inEl = pan.querySelector('#cgYTin');
+
   try { inEl.value = localStorage.getItem('cg-music-url') || ''; } catch (e) {}
+  /* "放歌": play the YouTube / YouTube Music link the user pasted (or the last one saved). Resolves 'ok' | 'nolink' | 'blocked' so she never claims to play what isn't playing. */
+  async function playYT(arg) {
+    const m = String(arg || '').match(/(?:https?:\/\/)?(?:[\w-]+\.)?(?:youtube\.com|youtu\.be)\/\S+/i);
+    let p = m ? parse(m[0]) : null, url = m ? m[0] : '';
+    if (!p) { try { url = localStorage.getItem('cg-music-url') || ''; } catch (e) {} p = parse(url); }
+    if (!p) return 'nolink';
+    try { localStorage.setItem('cg-music-url', url); inEl.value = url; } catch (e) {}
+    if (singing) stopSong();
+    ytErr = 0;
+    pan.classList.add('on'); pan.querySelector('#cgYT').classList.add('on');
+    if (yt && ytReady) { try { yt.stopVideo(); } catch (e) {} ytPlaying = false; go(p); } else { pendingLoad = p; if (!yt) loadYT(); }
+    for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 200)); if (ytPlaying) return 'ok'; if (ytErr) return 'error'; }
+    return 'blocked';
+  }
+  window.__cgYTNext = () => { if (yt && ytReady && ytPlaying) { try { yt.nextVideo(); return true; } catch (e) {} } return false; };
+  window.__cgYTList = () => curList;
+  window.__cgPlayYT = playYT; window.__cgHasYT = () => { try { return !!parse(localStorage.getItem('cg-music-url') || ''); } catch (e) { return false; } };
   pan.querySelector('#cgYTgo').addEventListener('click', () => {
     const p = parse(inEl.value);
     if (!p) { inEl.value = ''; inEl.placeholder = '連結不對喔，請貼 YouTube 的連結'; return; }
