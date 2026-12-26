@@ -364,7 +364,7 @@
       return true;
     } finally { busy = false; sendBtn.disabled = false; }
   }
-  const SONG_SAY = /(播|放|唱|來)[^，、]{0,10}(歌|音樂)|歌[^，、]{0,4}(給你|陪你)/, SONG_NO = /要不要|想不想|要我|嗎|不(要|用|會|想)|沒|\?|？|可以/;
+  const SONG_SAY = /(播|放|唱|來)[^，、]{0,10}(歌|音樂)|歌[^，、]{0,4}(放|播|唱|給你|陪你)/, SONG_NO = /要不要|想不想|要我|嗎|不(要|用|會|想)|沒|\?|？|可以/;
   async function playYTSay(ut) {
     if (!window.__cgPlayYT) { say('這裡不能放 YouTube 的歌喵，只有運動紀錄網頁可以。', 'shy'); return false; }
     const r = await window.__cgPlayYT(ut);
@@ -416,8 +416,8 @@
       const started = say(t.slice(0, 120), v.emotion, false, v.source);
       Promise.resolve(started).then((ok) => { if (ok !== false && window.__cgAct && v.action) window.__cgAct(v.action); });
       /* she said she'd sing (her own song) or play a song (YouTube link) -> really do it after she finishes talking */
-      const songLine = stripTr(t).split(/[。！？!?\n]/).filter((x) => /歌|音樂/.test(x) && !SONG_NO.test(x)).join('。');
-      const wantSing = window.__cgSing && !window.__cgMusic && (v.action === 'sing' || /唱[^，、]{0,10}歌|歌[^，、]{0,4}(給你|陪你)/.test(songLine) && /唱/.test(songLine));
+      const songLine = stripTr(t).split(/[。！？!?，、～~\n]/).filter((x) => /歌|音樂/.test(x) && !SONG_NO.test(x)).join('。');
+      const wantSing = window.__cgSing && !window.__cgMusic && (v.action === 'sing' || /唱[^，、]{0,10}歌|歌[^，、]{0,4}(唱|給你|陪你)/.test(songLine) && /唱/.test(songLine));
       const wantPlay = !wantSing && window.__cgPlayYT && !window.__cgMusic && SONG_SAY.test(songLine);
       if (wantSing || wantPlay) {
         Promise.resolve(started).then(async () => {
