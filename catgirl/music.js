@@ -16,7 +16,7 @@
   const $ = (id) => document.getElementById(id);
   let bpm = 110; try { const b = +localStorage.getItem('cg-bpm'); if (b >= 60 && b <= 200) bpm = b; } catch (e) {}
   let dancing = false, singing = false, mood = 1, ytPlaying = false, amp = 0, hooked = false;
-  let ytErr = 0, errCount = 0, curList = false, yt = null, ytReady = false, pendingLoad = null, song = null, actx = null, ana = null, fbuf = null, fastE = 0, slowE = 0, lvl = 0;
+  let ytErr = 0, errCount = 0, curList = false, yt = null, ytReady = false, ytLocal = null, ytLocalReady = false, pendingLoad = null, song = null, actx = null, ana = null, fbuf = null, fastE = 0, slowE = 0, lvl = 0;
 
   const st = document.createElement('style');
   st.textContent =
@@ -34,6 +34,7 @@
   pan.innerHTML = '<div id="cgYT"><div id="cgYTp"></div></div>' +
     '<div class="r"><input id="cgYTin" type="text" placeholder="貼上 YouTube 歌曲或播放清單連結" aria-label="YouTube 連結"><button id="cgYTgo">播放</button></div>' +
     '<div class="r"><label for="cgYTvol" style="white-space:nowrap">🔊 音樂音量</label><input id="cgYTvol" type="range" min="0" max="100" step="1" value="100" aria-label="音樂音量（YouTube）" style="min-height:34px;padding:0"><span id="cgYTvolN" style="min-width:2.4em;text-align:right">100</span></div>' +
+    '<div class="r"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input id="cgYTpop" type="checkbox" style="flex:none;min-height:0;width:18px;height:18px;padding:0"> 🪟 用獨立小視窗播放（換頁、重新整理也不會斷）</label><span id="cgYTnote" style="width:100%;opacity:.75;font-size:12px"></span></div>' +
     '<div class="r"><button id="cgTap">🥁 拍一下對節奏</button><span id="cgBpm"></span></div>' +
     '<div class="r"><select id="cgSongSel" aria-label="選歌"><option value="">🎲 輪流唱</option>' + SONGS.map((x) => `<option value="${x.id}">${x.title}</option>`).join('') + '</select></div>' +
     '<div class="r"><button id="cgSing">🎤 唱這首</button><button id="cgMStop">⏹ 停止</button></div>';
@@ -302,18 +303,90 @@
     window.onYouTubeIframeAPIReady = mkPlayer;
     const s = document.createElement('script'); s.id = 'cgYTapi'; s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
   }
+  function onYtError(code, len) { /* in a playlist, skip songs that can't be embedded; give up only when a whole run of them fails */
+    if (curList && yt) { errCount++; const n = Math.max(3, Math.min(12, len || 5)); if (errCount >= n) ytErr = code; else { try { yt.nextVideo(); } catch (x) { ytErr = code; } } } else ytErr = code;
+  }
   function mkPlayer() {
-    if (yt) return;
-    yt = new YT.Player('cgYTp', {
+    if (ytLocal) return;
+    ytLocal = new YT.Player('cgYTp', {
       width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0 },
       events: {
-        onReady: () => { ytReady = true; applyYtVol(false); if (pendingLoad) { go(pendingLoad); pendingLoad = null; } },
-        onError: (e) => { /* in a playlist, skip songs that can't be embedded; give up only when a whole run of them fails */
-          if (curList && yt) { errCount++; let n = 5; try { n = Math.max(3, Math.min(12, (yt.getPlaylist() || []).length || 5)); } catch (x) {} if (errCount >= n) ytErr = e.data; else { try { yt.nextVideo(); } catch (x) { ytErr = e.data; } } } else ytErr = e.data;
-        },
-        onStateChange: (e) => ytState(e.data),
+        onReady: () => { ytLocalReady = true; if (!popMode || localOnce) { yt = ytLocal; ytReady = true; applyYtVol(false); if (pendingLoad) { go(pendingLoad); pendingLoad = null; } } },
+        onError: (e) => { let n = 5; try { n = (ytLocal.getPlaylist() || []).length; } catch (x) {} if (yt === ytLocal) onYtError(e.data, n); },
+        onStateChange: (e) => { if (yt === ytLocal) ytState(e.data); },
       },
     });
+    if (!popMode || localOnce) yt = ytLocal;
+  }
+
+  /* Separate little player window (catgirl/player.html). The song lives there, so reloading the page, opening another site in this tab or closing the tab
+     does not stop it; this page controls it (next / stop / volume) and listens to it over a BroadcastChannel. */
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let localOnce = false, rch = null, rReady = false, rState = -1, rLen = 0;
+  try { if (typeof BroadcastChannel === 'function' && !window.__CG_BASE) rch = new BroadcastChannel('cg-music'); } catch (e) {}
+  let popMode = !!rch; try { if (localStorage.getItem('cg-yt-popup') === '0') popMode = false; } catch (e) {}
+  const noteEl = pan.querySelector('#cgYTnote'), popEl = pan.querySelector('#cgYTpop');
+  const note = (t) => { noteEl.textContent = t || ''; };
+  const rsend = (m, a) => { try { rch.postMessage({ t: 'cmd', m, a }); } catch (e) {} };
+  const remote = {
+    stopVideo() { rsend('stop'); }, pauseVideo() { rsend('pause'); }, playVideo() { rsend('play'); }, nextVideo() { rsend('next'); },
+    loadPlaylist(o) { rsend('list', o); }, loadVideoById(v) { rsend('video', v); },
+    setVolume(v) { rsend('vol', v); }, mute() { rsend('mute'); }, unMute() { rsend('unmute'); },
+    getPlayerState() { return rState; }, getPlaylist() { return new Array(rLen); },
+  };
+  function adoptRemote() { yt = remote; ytReady = true; applyYtVol(false); if (pendingLoad) { const p = pendingLoad; pendingLoad = null; go(p); } }
+  if (rch) {
+    rch.onmessage = (e) => {
+      const m = e.data || {};
+      if (m.t === 'ready' || m.t === 'state') {
+        rReady = true; rState = m.s; rLen = m.n || 0;
+        if (!popMode || localOnce) return;
+        if (yt !== remote) adoptRemote();
+        ytState(m.s);
+      } else if (m.t === 'err') { if (yt === remote) onYtError(m.c, m.n); }
+      else if (m.t === 'closed') {
+        rReady = false; rState = -1;
+        if (yt === remote) { yt = ytLocalReady && !popMode ? ytLocal : null; ytReady = yt === ytLocal && !!yt; ytState(2); }
+      }
+    };
+    /* page just (re)loaded: is a player window already playing? then pick up its state (headphone animation etc.) */
+    setTimeout(() => { if (popMode) { try { rch.postMessage({ t: 'hello' }); } catch (e) {} } }, 700);
+  }
+  popEl.checked = popMode; if (!rch) { popEl.disabled = true; popEl.parentNode.style.opacity = '.5'; }
+  popEl.addEventListener('change', () => {
+    const on = popEl.checked && !!rch; note('');
+    try { localStorage.setItem('cg-yt-popup', on ? '1' : '0'); } catch (e) {}
+    if (on === popMode) return;
+    /* switching where the music plays: stop it in the old place so it never plays in two places */
+    try { if (yt) yt.stopVideo(); } catch (e) {}
+    if (!on && rReady) rsend('close');
+    popMode = on; ytPlaying = false;
+    if (on) { yt = rReady ? remote : null; ytReady = !!yt; pan.querySelector('#cgYT').classList.remove('on'); }
+    else { yt = ytLocalReady ? ytLocal : null; ytReady = !!yt; }
+    ytState(2);
+  });
+  /* start the music in the player window (opening it if needed). Must be called straight from a click so the browser allows the window. */
+  async function openRemote() {
+    if (yt === remote && ytReady && rReady) return true;
+    if (!rReady) {
+      let w = null; try { w = window.open((window.__CG_BASE || '') + 'catgirl/player.html', 'cgMusicPlayer', 'popup,width=400,height=300'); } catch (e) {}
+      if (!w) return false;
+      for (let i = 0; i < 40 && !rReady; i++) await sleep(250);
+      if (!rReady) return false;
+    }
+    adoptRemote(); pan.querySelector('#cgYT').classList.remove('on');
+    return true;
+  }
+  /* returns true if the song was handed to a player (inline or window) */
+  async function startP(p) {
+    localOnce = false;
+    if (popMode) {
+      if (await openRemote()) { note(''); go(p); return; }
+      note('瀏覽器擋住了小視窗，這次先在這裡播（要換頁也不斷，請允許本網站的彈出視窗）');
+      localOnce = true; yt = ytLocalReady ? ytLocal : null; ytReady = !!yt; /* just this once; the choice stays on */
+    }
+    pan.classList.add('on'); pan.querySelector('#cgYT').classList.add('on');
+    if (yt && ytReady) { try { yt.stopVideo(); } catch (e) {} ytPlaying = false; go(p); } else { pendingLoad = p; if (!ytLocal) loadYT(); }
   }
   function ytState(data) {
     const playing = data === 1;
@@ -342,8 +415,8 @@
     try { localStorage.setItem('cg-music-url', url); inEl.value = url; } catch (e) {}
     if (singing) stopSong();
     ytErr = 0;
-    pan.classList.add('on'); pan.querySelector('#cgYT').classList.add('on');
-    if (yt && ytReady) { try { yt.stopVideo(); } catch (e) {} ytPlaying = false; go(p); } else { pendingLoad = p; if (!yt) loadYT(); }
+    if (!popMode) pan.classList.add('on');
+    ytPlaying = false; await startP(p);
     for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 200)); if (ytPlaying) return 'ok'; if (ytErr) return 'error'; }
     return 'blocked';
   }
@@ -354,8 +427,7 @@
     const p = parse(inEl.value);
     if (!p) { inEl.value = ''; inEl.placeholder = '連結不對喔，請貼 YouTube 的連結'; return; }
     try { localStorage.setItem('cg-music-url', inEl.value); } catch (e) {}
-    pan.querySelector('#cgYT').classList.add('on');
-    if (!yt) { pendingLoad = p; loadYT(); } else if (ytReady) go(p); else pendingLoad = p;
+    startP(p);
   });
 
   /* her own songs */
@@ -456,18 +528,11 @@
   window.addEventListener('pointerdown', endSilent, { passive: true });
   window.addEventListener('cg-activity', endSilent);
   window.__cgSilentDance = silentDance; window.__cgSilentKeys = ['A', 'B', 'C', 'I', 'L', 'R'];
-  /* tab in the background / window minimised: the song and YouTube pause and pick up where they stopped when she is shown again */
-  let hidSong = false, hidYt = false;
+  /* tab in the background / window minimised: the music keeps playing (the headphone / dance animation just pauses itself while hidden).
+     When she is shown again, re-sync with what is really playing, in case a state event was missed while the tab was throttled. */
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      endSilent();
-      if (singing && sa && !sa.paused) { try { sa.pause(); hidSong = true; } catch (e) {} }
-      if (ytPlaying && yt && ytReady) { try { yt.pauseVideo(); hidYt = true; } catch (e) {} }
-    } else {
-      if (hidSong && singing && sa) { try { sa.play(); } catch (e) {} }
-      if (hidYt && yt && ytReady) { try { yt.playVideo(); } catch (e) {} }
-      hidSong = hidYt = false;
-    }
+    if (document.hidden) { endSilent(); return; }
+    try { if (yt && ytReady && !singing) { const x = yt.getPlayerState(); if (x === 1 && !ytPlaying) ytState(1); else if (x !== 1 && x !== 3 && ytPlaying) { ytPlaying = false; endListenSoon(300); } } } catch (e) {}
   });
   window.__cgDanceNow = danceNow; window.__cgMusicStop = stopAll;
   window.__cgSing = sing; window.__cgDance = setDancing;

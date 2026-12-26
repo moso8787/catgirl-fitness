@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🎵 貓娘的音樂小視窗</title>
+<style>
+html,body{margin:0;height:100%;background:#101a2c;color:#dfe9ff;font:14px system-ui,-apple-system,"Noto Sans TC",sans-serif}
+body{display:flex;flex-direction:column}
+#v{flex:1;min-height:0;position:relative;background:#000}#v iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.bar{display:flex;gap:6px;padding:6px 8px;align-items:center}
+button{min-height:34px;padding:2px 12px;border-radius:999px;border:1px solid rgba(120,180,255,.3);background:rgba(40,60,100,.9);color:inherit;font-size:15px;cursor:pointer}
+#go{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;display:none;font-size:16px;padding:8px 18px}
+#note{flex:1;text-align:right;opacity:.7;font-size:12px}
+</style></head><body>
+<div id="v"><div id="p"></div><button id="go">▶ 按這裡開始播放</button></div>
+<div class="bar"><button id="pp" title="播放／暫停">⏯</button><button id="nx" title="下一首">⏭</button><button id="st" title="停止">⏹</button><span id="note">貓娘的網頁還在時，可以請她控制；這個視窗關掉音樂就停</span></div>
+<script>
+(function () {
+  /* The song lives in this little window, so it keeps playing when the fitness page is reloaded, navigated away or put in the background.
+     The page talks to it over a same-origin BroadcastChannel. */
+  const ch = new BroadcastChannel('cg-music');
+  let pl = null, ready = false, st = -1, queue = [];
+  const send = (o) => { try { ch.postMessage(o); } catch (e) {} };
+  const len = () => { try { return (pl.getPlaylist() || []).length; } catch (e) { return 0; } };
+  const goBtn = document.getElementById('go');
+  let goT = 0;
+  function report() { send({ t: 'state', s: st, n: len() }); }
+  function api() {
+    if (window.YT && window.YT.Player) return mk();
+    window.onYouTubeIframeAPIReady = mk;
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+  }
+  function mk() {
+    pl = new YT.Player('p', {
+      width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0 },
+      events: {
+        onReady: () => { ready = true; send({ t: 'ready', s: st, n: len() }); queue.splice(0).forEach(run); },
+        onStateChange: (e) => {
+          st = e.data; report();
+          goBtn.style.display = 'none'; clearTimeout(goT);
+          /* a brand-new window may not be allowed to autoplay: offer one tap */
+          if (st === -1 || st === 5) goT = setTimeout(() => { if (st === -1 || st === 5) goBtn.style.display = 'block'; }, 2500);
+        },
+        onError: (e) => send({ t: 'err', c: e.data, n: len() }),
+      },
+    });
+  }
+  function run(m) {
+    if (!ready) { queue.push(m); return; }
+    try {
+      switch (m.m) {
+        case 'list': pl.loadPlaylist({ list: m.a.list, listType: 'playlist', index: 0 }); break;
+        case 'video': pl.loadVideoById(m.a); break;
+        case 'next': pl.nextVideo(); break;
+        case 'pause': pl.pauseVideo(); break;
+        case 'play': pl.playVideo(); break;
+        case 'stop': pl.stopVideo(); break;
+        case 'vol': pl.setVolume(m.a); break;
+        case 'mute': pl.mute(); break;
+        case 'unmute': pl.unMute(); break;
+        case 'close': window.close(); break;
+      }
+    } catch (e) {}
+  }
+  ch.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.t === 'cmd') run(m);
+    else if (m.t === 'hello' && ready) send({ t: 'ready', s: st, n: len() });
+  };
+  document.getElementById('pp').onclick = () => { try { if (st === 1) pl.pauseVideo(); else pl.playVideo(); } catch (e) {} };
+  document.getElementById('nx').onclick = () => { try { pl.nextVideo(); } catch (e) {} };
+  document.getElementById('st').onclick = () => { try { pl.pauseVideo(); } catch (e) {} };
+  goBtn.onclick = () => { try { pl.playVideo(); } catch (e) {} goBtn.style.display = 'none'; };
+  window.addEventListener('pagehide', () => send({ t: 'closed' }));
+  api();
+})();
+</script></body></html>
