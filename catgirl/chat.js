@@ -236,9 +236,10 @@
     try { rows = window.__cgRows ? window.__cgRows() : []; } catch (e) {}
     const since = new Date(Date.now() - 13 * 864e5).toISOString().slice(0, 10);
     const lines = rows.filter((r) => r.date >= since).slice(0, 12).map((r) => `${r.date} ${r.type} ${r.min || ''}分鐘${r.sore != null ? ` 肌肉痠痛${r.sore}/10${r.soreSpot ? ' ' + r.soreSpot : ''}` : ''} 疼痛${r.pain || 0}/10${r.spot ? ' ' + r.spot : ''}${r.note ? ' 備註:' + r.note : ''}`).join('\n') || '（最近兩週沒有運動紀錄）';
+    const body = (window.__cgBody ? window.__cgBody() : []).filter((b) => b.date >= since).slice(0, 8).map((b) => `${b.date} ${b.text || ''}${b.sore != null ? ` 肌肉痠痛${b.sore}/10${b.soreSpot ? ' ' + b.soreSpot : ''}` : ''}${b.pain != null ? ` 疼痛${b.pain}/10${b.spot ? ' ' + b.spot : ''}` : ''}${b.done ? '（已經好了）' : ''}`).join('\n');
     const n = new Date();
     const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`, did = rows.some((r) => r.date === today);
-    return `今天${did ? '已經有' : '還沒有'}運動紀錄。今天你已經主動找老大聊過／催過 ${nagKey()} 次（一天上限 2 次，達上限就不要再主動催）。現在是 ${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()} ${n.getHours()}:${String(n.getMinutes()).padStart(2, '0')}。老大最近的運動紀錄：\n${lines}`;
+    return `今天${did ? '已經有' : '還沒有'}運動紀錄。今天你已經主動找老大聊過／催過 ${nagKey()} 次（一天上限 2 次，達上限就不要再主動催）。現在是 ${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()} ${n.getHours()}:${String(n.getMinutes()).padStart(2, '0')}。老大最近的運動紀錄：\n${lines}${body ? `\n老大記下的日常身體狀況（不是運動）：\n${body}` : ''}`;
   }
 
   /* she may start a conversation on her own at most twice a day (greeting / nudging); the count is also told to the brain */

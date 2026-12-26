@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f172a">
 <title>我的運動紀錄</title>
-<script src="catgirl/shim.js?v=5"></script>
+<script src="catgirl/shim.js?v=6"></script>
 <script src="health.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -160,7 +160,7 @@ td.n{font-weight:500}.mt{color:var(--mut);font-size:13px;font-weight:400}
 <div class="wrap">
 <header>
 <div><div class="date" id="today"></div><h1 id="hello">你好</h1><p class="sub"><span id="status">連線中…</span></p></div>
-<div class="row" style="margin-top:0"><button id="arrBtn">調整版面</button><button id="hlTop">♥ 匯入健康資料</button><button id="imTop">📷 上傳截圖</button><button class="pri" id="startBtn">▶ 開始記錄</button></div>
+<div class="row" style="margin-top:0"><button id="arrBtn">調整版面</button><button id="bTop">＋ 身體狀況</button><button id="hlTop">♥ 匯入健康資料</button><button id="imTop">📷 上傳截圖</button><button class="pri" id="startBtn">▶ 開始記錄</button></div>
 </header>
 
 <div class="arrbar" id="arrBar" hidden>拖曳卡片，或用 ↑ ↓ 移動位置，也可以改寬度。<button class="sm" id="arrReset">恢復預設版面</button><button class="pri sm" id="arrDone">完成</button></div>
@@ -212,6 +212,16 @@ td.n{font-weight:500}.mt{color:var(--mut);font-size:13px;font-weight:400}
 <div class="next"><div class="big" id="nxIco">胸</div><div class="t"><span>下一次建議</span><b id="nxName">胸肌</b><span id="nxSub"></span></div><button class="sm" id="nxAi">請 AI 重新建議</button><button class="play" id="nxGo" aria-label="開始記錄這次訓練">▶</button></div>
 </section>
 
+<section data-k="body" class="card s12" id="body" aria-labelledby="bh">
+<div class="ch"><div><h2 id="bh">最近的身體狀況</h2><div class="lab">不是運動造成的痠痛或不舒服也可以記。AI 教練和貓娘會一起參考</div></div></div>
+<div id="bForm">
+<label for="bText">發生什麼事、哪裡不舒服</label>
+<textarea id="bText" maxlength="500" placeholder="例如：今天整理家裡蹲太久，小腿很痠"></textarea>
+<div class="g2"><div><label for="bDate">日期 <b id="bDow" style="color:var(--cy)"></b></label><input type="date" id="bDate"></div></div>
+<details class="co-d" id="bMore"><summary>加上分數和位置（選填）</summary><div id="bScores"></div></details>
+<div class="row"><button class="pri" id="bSave">儲存狀況</button><button id="bCancel" hidden>取消修改</button><span class="msg" id="bMsg" role="status"></span></div></div>
+<div id="bList" style="margin-top:14px"></div>
+</section>
 <section data-k="week" class="card s4"><div class="ch"><div><div class="lab">本週訓練</div><div class="v num" id="sWeek">0 <small>次</small></div></div><div class="ico" aria-hidden="true">✦</div></div><div class="dots" id="dots"></div></section>
 <section data-k="cardio" class="card s4"><div class="ch"><div><div class="lab">本週有氧</div><div class="v num" id="sCar">0 <small>/ 150 分</small></div></div><div class="ico" aria-hidden="true">♥</div></div><div class="bar"><i id="carBar" style="width:0%"></i></div><div class="lab" style="margin-top:8px" id="carSub">目標每週 150 分鐘</div></section>
 <section data-k="pain" class="card s4"><div class="ch"><div><div class="lab">最近的疼痛程度</div><div class="v num" id="sPain">— <small>/ 10</small></div></div><div class="ico" aria-hidden="true" style="background:rgba(255,107,107,.14);color:var(--rd)">!</div></div><div class="bar"><i id="painBar" style="width:0%;background:var(--rd)"></i></div><div class="lab" style="margin-top:8px" id="painSub">還沒有紀錄</div><div class="lab" style="margin-top:14px">最近的痠痛程度</div><div class="v num" id="sSore">— <small>/ 10</small></div><div class="bar"><i id="soreBar" style="width:0%;background:var(--am)"></i></div><div class="lab" style="margin-top:8px" id="soreSub">還沒有紀錄</div></section>
@@ -335,7 +345,7 @@ const dow=d=>{if(!d)return'';const x=new Date(d+'T00:00');return isNaN(x)?'':'�
 const km=d=>(d>=100?Math.round(d/100)/10:d)+' 公里';
 const tName=r=>(r.type==='other'||r.type==='gym')?(r.name||TL[r.type]):TL[r.type];
 const vol=r=>r.items?r.items.filter(i=>i.done&&i.kg).reduce((s,i)=>s+i.kg*(i.m==='both'?1:2)*i.reps*(r.rounds||1),0):0;
-window.__cgRows=()=>rows;let rows=[],db=null,live=false,type='chest',dirty=false,range=7,editing=null,ptype='shoulder',pdirty=false,health={days:{},workouts:[]},hlN=30;
+window.__cgRows=()=>rows;window.__cgBody=()=>notes;let rows=[],notes=[],db=null,live=false,type='chest',dirty=false,range=7,editing=null,ptype='shoulder',pdirty=false,health={days:{},workouts:[]},hlN=30;
 
 const now=new Date(),h=now.getHours(),wdN=['日','一','二','三','四','五','六'];
 $('today').textContent=`${now.getMonth()+1} 月 ${now.getDate()} 日 星期${wdN[now.getDay()]}`;
@@ -350,7 +360,7 @@ document.querySelectorAll('[data-rng]').forEach(g=>g.addEventListener('click',e=
 
 /* soreness and pain are two separate 0-10 scores; a null score means "not recorded", which is not the same as 0 */
 const SCORES={
-  sore:{n:'痠痛',spot:'soreSpot',ph:'大腿前側、胸口',hint:'肌肉的痠、緊、脹。隔天再記最準，可以用「補充說明」補上。',
+  sore:{n:'痠痛',spot:'soreSpot',ph:'大腿前側、胸口',hint:'肌肉的痠、緊、脹。隔天再記最準，可以之後再補上。',
     ref:[[0,'沒有痠的感覺'],[1,'微痠，照常練'],[4,'明顯痠，那個部位練輕一點'],[7,'很痠、動作受影響，那個部位先休息']]},
   pain:{n:'疼痛',spot:'spot',ph:'左側大腿根部、右膝外側',hint:'關節、肌腱的痛，或刺痛、銳痛。單純肌肉痠請填 0。',
     ref:[[0,'通常可以照常練，繼續觀察'],[3,'減量，或換成不會痛的動作'],[6,'先停下那個動作，一直沒好就去看醫生。隔天更痛也一樣']]}};
@@ -423,7 +433,7 @@ function aiNext(){
   return w?{...w,planned:true}:null;
 }
 /* highest pain recorded after the coach made the plan */
-const painSince=()=>Math.max(0,...rows.flatMap(r=>[r,...(Array.isArray(r.fu)?r.fu:[])]).filter(x=>(x.at||'')>coachAt).map(x=>+x.pain||0));
+const painSince=()=>Math.max(0,...[...notes,...rows.flatMap(r=>[r,...(Array.isArray(r.fu)?r.fu:[])])].filter(x=>(x.at||'')>coachAt).map(x=>+x.pain||0));
 function nextType(){const a=aiNext();return a?a.type:rotType()}
 function resetForm(){
   dirty=false;$('fDate').value=ymd(new Date());$('fDow').textContent=dow($('fDate').value);['fDist','fHr','fHrMax','fSteps','fName','fNote','fPaste'].forEach(i=>$(i).value='');$('fLoad').value='0';
@@ -527,7 +537,7 @@ function render(){
   $('sCar').innerHTML=`${car} <small>/ 150 分</small>`;$('carBar').style.width=Math.min(100,Math.round(car/150*100))+'%';
   const wlk=inWk.filter(r=>r.type==='walk').reduce((s,r)=>s+(r.min||0),0);$('carSub').textContent=(car>=150?'這週已經達標':`還差 ${150-car} 分鐘`)+(wlk?`・另外走路 ${wlk} 分鐘`:'');
   [['pain','sPain','painBar','painSub'],['sore','sSore','soreBar','soreSub']].forEach(([k,num,bar,sub])=>{
-    const sp=SCORES[k].spot,p=rows.flatMap(r=>[{v:r[k],spot:r[sp],date:r.date,k:r.date+(r.at||'')},...(Array.isArray(r.fu)?r.fu:[]).map(f=>({v:f[k],spot:f[sp],date:f.date+' 補充',k:f.date+(f.at||'')}))]).filter(x=>x.v!=null).sort((a,b)=>b.k.localeCompare(a.k))[0];
+    const sp=SCORES[k].spot,p=rows.flatMap(r=>[{v:r[k],spot:r[sp],date:r.date,k:r.date+(r.at||'')},...(Array.isArray(r.fu)?r.fu:[]).map(f=>({v:f[k],spot:f[sp],date:f.date+' 補充',k:f.date+(f.at||'')}))]).concat(notes.map(n=>({v:n[k],spot:n[sp],date:n.date+' 身體狀況',k:n.date+(n.at||'')}))).filter(x=>x.v!=null).sort((a,b)=>b.k.localeCompare(a.k))[0];
     $(num).innerHTML=`${p?esc(p.v):'—'} <small>/ 10</small>`;$(bar).style.width=(p?p.v*10:0)+'%';$(sub).textContent=p?(p.spot?p.spot+'・':'')+p.date:'還沒有紀錄'});
   const ai=aiNext(),nx=nextType();$('nxIco').textContent=TL[nx].slice(0,1);$('nxName').textContent=ai&&ai.title?ai.title:TL[nx];$('nxSub').textContent=ai?`${ai.planned?`教練的 7 天安排・${ai.date.slice(5).replace('-','/')} ${dow(ai.date)}`:'AI 教練建議'}・${TL[nx]}${ai.minutes?'・約 '+ai.minutes+' 分鐘':''}${ai.why?'・'+ai.why:''}${ai.planned&&painSince()>=3?`・之後記到疼痛 ${painSince()} 分，先按「請 AI 重新建議」再練`:''}`:`${plan[nx]?plan[nx].length+' 個動作・':''}依「胸 → 肩 → 背」輪替。按「請 AI 建議」，教練會看你最近的狀況決定`;$('nxAi').textContent=ai?'請 AI 重新建議':'請 AI 建議';
   const ls=rows.find(r=>isStr(r.type)&&r.items);
@@ -672,7 +682,7 @@ function coachInput(){
   const recent=rows.filter(r=>r.date>=since).slice().reverse().map(r=>`${r.date}（${dow(r.date)}）${tName(r)}｜${summary(r)}｜${scoreTxt(r)}${r.note?'｜備註：'+r.note:''}${fuTxt(r)}`).join('\n')||'（最近 30 天沒有紀錄）';
   const menus=STR.map(t=>`${TL[t]}：${plan[t].map(p=>p.n+'（'+kgTxt(p.kg,p.m)+'，'+p.tgt+'）').join('、')}`).join('\n');
   const n=new Date(),days=[...Array(7)].map((_,i)=>{const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+i);return`${i+1}. ${ymd(d)}（${dow(ymd(d))}）`}).join('、');
-  return`你是一位謹慎、務實的私人健身教練兼運動傷害防護員，用台灣繁體中文、口語但專業的語氣回答。\n今天是 ${ymd(n)}（${dow(ymd(n))}）。\n${profileText()}\n\n他的固定菜單：\n${menus}\n另外有：有氧跑走、一般走路、皮拉提斯（32 分鐘，含單腿畫圈、仰臥交替點地、空中腳踏車、側臥踢腿等）、全身拉伸 15 分鐘（含青蛙趴、蝴蝶式、低弓步、半神猴式）、瑜伽伸展 20 分鐘。\n\n最近 30 天的紀錄（舊到新）：\n${SCORE_NOTE}\n${recent}\n\n請根據紀錄講評，特別注意疼痛分數和備註。如果最近疼痛有 4 分以上、或出現走路跛、腫脹，要明確建議先看復健科或骨科。不要做診斷，不要給藥物劑量。只回傳 JSON，格式：\n{"summary":"一到兩句的重點摘要，40 字以內，包含最重要的提醒和今天練什麼","review":"2 到 4 句的整體講評，具體提到他做了什麼、頻率、平衡","risks":[{"area":"容易受傷的部位","why":"為什麼這個人容易傷到這裡（連到他的紀錄或動作）","prevent":"具體預防做法"}],"doMore":["該多做或該加入的訓練，具體"],"avoid":["目前先不要做或要調整的動作，附一句原因"],"today":{"type":"${Object.keys(TL).join('|')} 其中一個","title":"今天建議的訓練名稱","minutes":數字,"items":["具體動作，含重量或時間、組數或輪數"],"why":"為什麼今天練這個（看他昨天、前天練了什麼、休息夠不夠、疼痛狀況）"},"weights":[{"n":"動作名稱（用他紀錄裡的名稱）","now":"目前的重量×次數","next":"下次建議的重量×次數，只能用他有的啞鈴重量","why":"一句原因：例如已連續做到目標次數上限、動作輕鬆、或有疼痛先別加"}],"goalNote":"2 到 3 句：照他的目標，目前的訓練差在哪、這 7 天怎麼調配、目標實不實際","week":[{"type":"${Object.keys(TL).join('|')}|rest 其中一個","title":"訓練名稱","minutes":數字,"why":"30 字以內：重點動作或強度，以及對目標的幫助"}]}\nweek 剛好 7 項，依序是：${days}。第 1 項要和 today 一致；今天已經練過的話，today 和第 1 項排輕鬆的活動。休息日用 rest、minutes 填 0。訓練天數和每次時間照他設定的，沒設定就依紀錄判斷；同一個肌群至少隔一天再練。\nrisks 2 到 4 項，doMore 和 avoid 各 2 到 5 項。weights 列出他最近做過、有用啞鈴的動作 3 到 8 項，依他的性別、年齡、體重、最近做到的次數和疼痛判斷要加重、維持還是減輕；一次最多加一級（2.5 公斤），小肌群動作（側平舉、飛鳥、前平舉、後束）寧可先加次數再加重；有疼痛或受傷相關的部位寧可維持。`;
+  return`你是一位謹慎、務實的私人健身教練兼運動傷害防護員，用台灣繁體中文、口語但專業的語氣回答。\n今天是 ${ymd(n)}（${dow(ymd(n))}）。\n${profileText()}\n\n他的固定菜單：\n${menus}\n另外有：有氧跑走、一般走路、皮拉提斯（32 分鐘，含單腿畫圈、仰臥交替點地、空中腳踏車、側臥踢腿等）、全身拉伸 15 分鐘（含青蛙趴、蝴蝶式、低弓步、半神猴式）、瑜伽伸展 20 分鐘。\n\n最近 30 天的紀錄（舊到新）：\n${SCORE_NOTE}\n${recent}${bodyCtx()}\n\n請根據紀錄講評，特別注意疼痛分數和備註。如果最近疼痛有 4 分以上、或出現走路跛、腫脹，要明確建議先看復健科或骨科。不要做診斷，不要給藥物劑量。只回傳 JSON，格式：\n{"summary":"一到兩句的重點摘要，40 字以內，包含最重要的提醒和今天練什麼","review":"2 到 4 句的整體講評，具體提到他做了什麼、頻率、平衡","risks":[{"area":"容易受傷的部位","why":"為什麼這個人容易傷到這裡（連到他的紀錄或動作）","prevent":"具體預防做法"}],"doMore":["該多做或該加入的訓練，具體"],"avoid":["目前先不要做或要調整的動作，附一句原因"],"today":{"type":"${Object.keys(TL).join('|')} 其中一個","title":"今天建議的訓練名稱","minutes":數字,"items":["具體動作，含重量或時間、組數或輪數"],"why":"為什麼今天練這個（看他昨天、前天練了什麼、休息夠不夠、疼痛狀況）"},"weights":[{"n":"動作名稱（用他紀錄裡的名稱）","now":"目前的重量×次數","next":"下次建議的重量×次數，只能用他有的啞鈴重量","why":"一句原因：例如已連續做到目標次數上限、動作輕鬆、或有疼痛先別加"}],"goalNote":"2 到 3 句：照他的目標，目前的訓練差在哪、這 7 天怎麼調配、目標實不實際","week":[{"type":"${Object.keys(TL).join('|')}|rest 其中一個","title":"訓練名稱","minutes":數字,"why":"30 字以內：重點動作或強度，以及對目標的幫助"}]}\nweek 剛好 7 項，依序是：${days}。第 1 項要和 today 一致；今天已經練過的話，today 和第 1 項排輕鬆的活動。休息日用 rest、minutes 填 0。訓練天數和每次時間照他設定的，沒設定就依紀錄判斷；同一個肌群至少隔一天再練。\nrisks 2 到 4 項，doMore 和 avoid 各 2 到 5 項。weights 列出他最近做過、有用啞鈴的動作 3 到 8 項，依他的性別、年齡、體重、最近做到的次數和疼痛判斷要加重、維持還是減輕；一次最多加一級（2.5 公斤），小肌群動作（側平舉、飛鳥、前平舉、後束）寧可先加次數再加重；有疼痛或受傷相關的部位寧可維持。`;
 }
 function renderCoach(){
   const b=$('coBody'),d=coachData;if(!d){return}
@@ -697,7 +707,7 @@ const SCORE_NOTE='分數說明：痠痛是肌肉的痠、緊、脹；疼痛是�
 const coOpen=new Set(['week']);
 $('coGo').addEventListener('click',async()=>{
   if(!sample){$('coBody').innerHTML='<p class="empty">這裡目前沒辦法呼叫教練，請稍後再試。</p>';return}
-  if(!rows.length&&!goalAt){$('coBody').innerHTML='<p class="empty">先設定運動目標或記幾筆運動，教練才有東西可以看。</p>';return}
+  if(!rows.length&&!goalAt&&!notes.length){$('coBody').innerHTML='<p class="empty">先設定運動目標，或記幾筆運動或身體狀況，教練才有東西可以看。</p>';return}
   const btn=$('coGo');btn.disabled=true;btn.textContent='教練看紀錄中…';
   const at=new Date().toISOString(); /* taken before the call: a goal or workout saved while waiting is not in this advice */
   try{
@@ -718,7 +728,7 @@ function chatCtx(){
   const since=ymd(new Date(Date.now()-29*864e5)),n=new Date();
   const recent=rows.filter(r=>r.date>=since).slice().reverse().map(r=>`${r.date}（${dow(r.date)}）${tName(r)}｜${summary(r)}｜${scoreTxt(r)}${r.note?'｜備註：'+r.note:''}${fuTxt(r)}`).join('\n')||'（最近 30 天沒有紀錄）';
   const menus=STR.map(t=>`${TL[t]}：${plan[t].map(p=>p.n+'（'+kgTxt(p.kg,p.m)+'，'+p.tgt+'）').join('、')}`).join('\n');
-  return`你是這位使用者的私人健身教練兼運動傷害防護員。用台灣繁體中文、口語但專業、簡潔地回答，像傳訊息一樣，通常 3 到 8 句或幾個短條列。不要用 Markdown 符號（不要用 #、**、表格），條列用「・」開頭。不做診斷、不給藥物劑量；如果他描述的疼痛嚴重、會跛、腫脹、麻或越來越痛，要明確建議看復健科或骨科。\n今天是 ${ymd(n)}（${dow(ymd(n))}）。\n${profileText()}\n\n他的固定菜單：\n${menus}\n\n最近 30 天的紀錄（舊到新）：\n${SCORE_NOTE}\n${recent}${coachData&&coachData.review?`\n\n你上次給他的講評：${coachData.review}`:''}${coachWeek().length&&!coachStale()?`\n\n你排給他的 7 天：${coachWeek().map(w=>`${w.date} ${w.title||TL[w.type]||'休息'}`).join('、')}`:''}\n\n以下是他問你的問題：\n`;
+  return`你是這位使用者的私人健身教練兼運動傷害防護員。用台灣繁體中文、口語但專業、簡潔地回答，像傳訊息一樣，通常 3 到 8 句或幾個短條列。不要用 Markdown 符號（不要用 #、**、表格），條列用「・」開頭。不做診斷、不給藥物劑量；如果他描述的疼痛嚴重、會跛、腫脹、麻或越來越痛，要明確建議看復健科或骨科。\n今天是 ${ymd(n)}（${dow(ymd(n))}）。\n${profileText()}\n\n他的固定菜單：\n${menus}\n\n最近 30 天的紀錄（舊到新）：\n${SCORE_NOTE}\n${recent}${bodyCtx()}${coachData&&coachData.review?`\n\n你上次給他的講評：${coachData.review}`:''}${coachWeek().length&&!coachStale()?`\n\n你排給他的 7 天：${coachWeek().map(w=>`${w.date} ${w.title||TL[w.type]||'休息'}`).join('、')}`:''}\n\n以下是他問你的問題：\n`;
 }
 function renderChat(){
   const c=$('chat');c.innerHTML=chat.map((m,i)=>`<div class="bub ${m.role==='user'?'u':'a'}" data-i="${i}"></div>`+(m.role==='assistant'&&/\d\s*(kg|公斤|下|秒|分鐘|輪)|×/.test(m.content||'')?`<button class="sm cUse" data-use="${i}">＋ 照這個填入紀錄</button>`:'')).join('');
@@ -815,8 +825,55 @@ $('cClear').addEventListener('click',async()=>{
   if(db){try{await db.doc('coach/chat').set({at:new Date().toISOString(),msgs:[]})}catch(e){}}
 });
 
+/* everyday body condition, kept apart from workouts so it never counts as training */
+let bEdit=null,bDateSet=false,bAll=false,bArm=null;
+const noteTxt=n=>[n.text,scoreTxt(n)].filter(Boolean).join('｜');
+function bodyCtx(){
+  const since=ymd(new Date(Date.now()-29*864e5)),l=notes.filter(n=>n.date>=since);if(!l.length)return'';
+  return`\n\n他記下的日常身體狀況（不是訓練，最近 30 天，舊到新）。還沒恢復的部位，安排訓練時要避開或減量；日期較久的可能已經好了只是沒標記，不確定就先問他：\n${l.slice().reverse().map(n=>`${n.date}（${dow(n.date)}）${noteTxt(n)}｜${n.done?n.done+' 已經好了':'還沒標記好了'}`).join('\n')}`;
+}
+function setNoteForm(n){
+  bEdit=n?n.id:null;bDateSet=!!n;$('bText').value=n?n.text||'':'';$('bDate').max=ymd(new Date());$('bDate').value=n?n.date:ymd(new Date());$('bDow').textContent=dow($('bDate').value);
+  $('bScores').innerHTML=scoresHTML(n||{});$('bMore').open=!!(n&&scoreTxt(n));$('bSave').textContent=n?'儲存修改':'儲存狀況';$('bCancel').hidden=!n;
+}
+function renderNotes(){
+  const l=bAll?notes:notes.slice(0,5);
+  $('bList').innerHTML=notes.length?l.map(n=>`<div class="entry" data-id="${esc(n.id)}"><div class="eh"><b>${esc(n.date)}</b><span class="m">${dow(n.date)}</span>${n.done?`<span class="badge">${esc(md(n.done))} 好了</span>`:'<span class="pill" style="background:rgba(245,159,0,.14);color:var(--am)">還沒好</span>'}<span class="m">${esc(scoreTxt(n))}</span></div>${n.text?`<div style="margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.text)}</div>`:''}<div class="row" style="margin-top:8px"><button class="sm" data-b="done">${n.done?'改回還沒好':'✓ 已經好了'}</button><button class="sm" data-b="edit">修改</button><button class="sm del" data-b="del">${bArm===n.id?'再按一次確認':'刪除'}</button></div></div>`).join('')+(notes.length>5?`<button class="sm" data-b="all">${bAll?'只看最近 5 則':`看全部 ${notes.length} 則`}</button>`:''):'<p class="empty">還沒有紀錄。</p>';
+}
+function setNotes(l){notes=l.sort((a,b)=>(b.date+(b.at||'')).localeCompare(a.date+(a.at||'')));renderNotes();render()}
+async function saveNote(id,o){if(db)await db.collection('body').doc(id).set(o);else setNotes([...notes.filter(n=>n.id!==id),{id,...o}])}
+$('bTop').addEventListener('click',()=>{$('body').scrollIntoView({behavior:'smooth'});$('bText').focus({preventScroll:true})});
+$('bDate').addEventListener('input',()=>{bDateSet=true;$('bDow').textContent=dow($('bDate').value)});
+/* the page can stay open past midnight; an untouched date follows today */
+$('bForm').addEventListener('focusin',()=>{const t=ymd(new Date());$('bDate').max=t;if(!bDateSet){$('bDate').value=t;$('bDow').textContent=dow(t)}});
+$('bCancel').addEventListener('click',()=>{setNoteForm();$('bMsg').textContent=''});
+$('bSave').addEventListener('click',async()=>{
+  const m=$('bMsg'),old=notes.find(n=>n.id===bEdit),date=$('bDate').value,now=new Date().toISOString();
+  const o=readScores($('bScores'),{date,text:$('bText').value.trim(),at:old&&old.at||now});
+  if(!date||date>ymd(new Date())){m.textContent=date?'日期不能選未來':'先選日期';return}
+  if(!o.text&&!scoreTxt(o)){m.textContent='先寫一下身體的狀況';$('bText').focus();return}
+  if(old&&old.done)o.done=old.done<date?date:old.done;
+  $('bSave').disabled=true;m.textContent='儲存中…';
+  try{await saveNote(old?old.id:date+'-'+Math.random().toString(36).slice(2,8),o);setNoteForm();m.textContent=db?'已儲存':'已記在這個畫面（目前連不到儲存空間，重新整理後會消失）'}
+  catch(err){m.textContent=errTxt(err)}
+  $('bSave').disabled=false;
+});
+$('bList').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-b]');if(!b)return;const a=b.dataset.b;
+  if(a==='all'){bAll=!bAll;renderNotes();return}
+  const n=notes.find(x=>x.id===b.closest('.entry').dataset.id);if(!n)return;
+  $('bMsg').textContent='';
+  if(a==='edit'){setNoteForm(n);$('body').scrollIntoView({behavior:'smooth'});$('bText').focus({preventScroll:true});return}
+  try{
+    if(a==='done'){const{id,...o}=n;if(o.done)delete o.done;else o.done=ymd(new Date());await saveNote(id,o);return}
+    if(bArm!==n.id){bArm=n.id;renderNotes();setTimeout(()=>{if(bArm===n.id){bArm=null;renderNotes()}},3000);return}
+    bArm=null;if(bEdit===n.id)setNoteForm();
+    if(db)await db.collection('body').doc(n.id).delete();else setNotes(notes.filter(x=>x.id!==n.id));
+  }catch(err){$('bMsg').textContent=errTxt(err)}
+});
+
 /* layout editing */
-const NAMES={goal:'我的運動目標',profile:'個人資料',coach:'AI 教練',chat:'問教練',next:'下一次建議',week:'本週訓練',cardio:'本週有氧',pain:'疼痛與痠痛程度',last:'上一次肌力訓練',vol:'訓練量趨勢',line:'運動時間趨勢',donut:'肌群分布',heat:'持續度',form:'記錄一次運動',plan:'動作清單設定',prog:'各動作進度',hist:'過去的紀錄'};
+const NAMES={body:'最近的身體狀況',goal:'我的運動目標',profile:'個人資料',coach:'AI 教練',chat:'問教練',next:'下一次建議',week:'本週訓練',cardio:'本週有氧',pain:'疼痛與痠痛程度',last:'上一次肌力訓練',vol:'訓練量趨勢',line:'運動時間趨勢',donut:'肌群分布',heat:'持續度',form:'記錄一次運動',plan:'動作清單設定',prog:'各動作進度',hist:'過去的紀錄'};
 const WCLS=['s3','s4','s5','s6','s7','s12'],WOPT=[['s4','三分之一'],['s6','一半'],['s12','整行']];
 const grid=$('grid'),cards=()=>[...grid.children].filter(c=>c.dataset.k);
 const DEFORDER=cards().map(c=>c.dataset.k),DEFW=Object.fromEntries(cards().map(c=>[c.dataset.k,WCLS.find(w=>c.classList.contains(w))]));
@@ -861,7 +918,7 @@ const md=d=>+d.slice(5,7)+'/'+ +d.slice(8);
 /* everything the chart, the table and the coach need for one day; null means "no data", never 0 */
 function healthDay(d){
   const o=(health.days||{})[d]||{},h=Object.values(o.hrv||{}),rs=rows.filter(r=>r.date===d);
-  const sc=k=>{const v=rows.flatMap(r=>[{d:r.date,v:r[k]},...(Array.isArray(r.fu)?r.fu:[]).map(f=>({d:f.date,v:f[k]}))]).filter(x=>x.d===d&&x.v!=null).map(x=>+x.v);return v.length?Math.max(...v):null};
+  const sc=k=>{const v=rows.flatMap(r=>[{d:r.date,v:r[k]},...(Array.isArray(r.fu)?r.fu:[]).map(f=>({d:f.date,v:f[k]}))]).concat(notes.map(n=>({d:n.date,v:n[k]}))).filter(x=>x.d===d&&x.v!=null).map(x=>+x.v);return v.length?Math.max(...v):null};
   return{d,hrv:h.length?r1(avg(h)):null,lo:h.length?Math.min(...h):null,hi:h.length?Math.max(...h):null,steps:o.steps??null,dist:o.dist??null,min:rs.length?rs.reduce((a,r)=>a+mins(r),0):null,pain:sc('pain'),sore:sc('sore')};
 }
 /* last 7 days against the 21 days before; needs enough days on both sides to say anything */
@@ -1014,7 +1071,7 @@ function setGoal(d){
   goalAt=typeof d.at==='string'?d.at:null;gDirty=gOpen=false;fillGoal();renderCoach();render();
 }
 fillProf();fillGoal();
-resetForm();render();renderPlanEd();
+resetForm();setNoteForm();renderNotes();render();renderPlanEd();
 (async()=>{
   try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
   if(!db){$('status').textContent='目前連不到儲存空間，記錄只會留在這個畫面。';return}
@@ -1030,6 +1087,7 @@ resetForm();render();renderPlanEd();
     const p={};STR.forEach(t=>{p[t]=Array.isArray(d.plan[t])&&d.plan[t].length?d.plan[t].map(x=>({n:String(x.n||''),kg:+x.kg||0,m:x.m==='both'?'both':'one',tgt:String(x.tgt||''),up:+x.up||0})).filter(x=>x.n):defPlan(t)});
     plan=p;if(!pdirty){draft=JSON.parse(JSON.stringify(p));renderPlanEd()}if(!dirty)resetForm();render();
   },()=>{});
+  db.collection('body').onSnapshot(s=>setNotes(s.docs.map(d=>({id:d.id,...d.data()}))),()=>{});
   db.collection('workouts').onSnapshot(snap=>{
     rows=snap.docs.map(d=>({id:d.id,...d.data()}));sortRows();
     if(!snap.metadata.fromCache){live=true;clearTimeout(t);$('status').textContent='紀錄存在這台瀏覽器裡，換裝置請先用左下角「AI 設定／備份」匯出再匯入。'}
@@ -1051,7 +1109,7 @@ resetForm();render();renderPlanEd();
 <script src="lib/live2dcubismcore.min.js"></script>
 <script src="lib/cubism4.min.js"></script>
 <script src="catgirl/widget.js?v=2"></script>
-<script src="catgirl/chat.js?v=49"></script>
+<script src="catgirl/chat.js?v=50"></script>
 <script src="catgirl/music.js?v=29"></script>
 <script src="catgirl/emotes.js?v=3"></script>
 <script src="catgirl/eat.js?v=6"></script>
