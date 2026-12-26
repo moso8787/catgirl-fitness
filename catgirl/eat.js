@@ -112,7 +112,7 @@
   function feed(id, auto) {
     const f = FOODS.find((x) => x.id === id); if (!f || eating) return false;
     if (cgEl.classList.contains('closed') || away()) return false;
-    if (window.__cgMusic) { window.__cgSay && window.__cgSay('現在在唱歌跳舞，等一下再吃喵！', 'shy'); return false; }
+    if (window.__cgMusic) { window.__cgSay && window.__cgSay(window.__cgListening ? '現在在聽歌，等一下再吃喵！' : '現在在唱歌跳舞，等一下再吃喵！', 'shy'); return false; }
     if (daily() >= MAXDAY && !auto) { window.__cgSay && window.__cgSay('肚子好撐，今天吃不下了啦……明天再吃喵～', 'shy'); return false; }
     if (!IMG[id].naturalWidth) return false;
     preFrames();

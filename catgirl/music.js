@@ -191,11 +191,80 @@
     }, liveFor());
   }
   function setDancing(on) {
-    dancing = on; window.__cgMusic = on; if (on && window.__cgEatStop) window.__cgEatStop();
+    if (on && listening) endListen(true); /* she was asked to dance / sing: the headphones pose gives way */
+    dancing = on; window.__cgMusic = on || listening; if (on && window.__cgEatStop) window.__cgEatStop();
     if (on) { preloadDance(); danceLoop(); } else endSprite();
     if (on && window.__cgAct) { try { window.__cgAct('stand'); } catch (e) {} } /* wake her, stop walking / perching */
     if (on) { try { cg().model.expression('happy'); } catch (e) {} }
   }
+
+  /* listening to a YouTube song: she puts on headphones and sways slowly with her eyes closed (H1-H8, an 8-frame loop, new frame cross-faded in).
+     Live2D is hidden while this plays, so there is only ever one of her on screen; anything else that wants the stage waits (__cgMusic blocks the idle actions,
+     feeding, the yarn ball, napping...). When the song pauses, stops, ends or fails she returns as the normal Live2D figure. */
+  const HF = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `${window.__CG_BASE||''}catgirl/dance/H${i}.webp?v=1`);
+  const HW = 280, HH = 402, HANCHOR = 0.524; /* frame size and where the boots' centre sits across it */
+  let listening = false, lT = 0, lEnd = 0, lWait = 0, lShown = false, lIdx = -1, lZ = 0, lClr = 0, lHide = 0;
+  const hEl = document.createElement('div');
+  hEl.id = 'cgListen'; hEl.hidden = true; hEl.setAttribute('aria-hidden', 'true');
+  hEl.style.cssText = 'position:fixed;z-index:22;pointer-events:none;user-select:none;opacity:0;transition:opacity .4s';
+  const hImgs = HF.map((u) => { const im = document.createElement('img'); im.draggable = false; im.src = u; im.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;opacity:0'; hEl.appendChild(im); return im; });
+  document.body.appendChild(hEl);
+  const stH = document.createElement('style'); stH.textContent = '#cg.listening2 #cgCanvas{visibility:hidden}'; document.head.appendChild(stH);
+  function placeListen() {
+    const panel = document.getElementById('cgPanel'); if (!panel) return;
+    const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42) * 0.81 * Math.min(1, pr.height / 320) * HH / 395, Wd = H * HW / HH;
+    hEl.style.height = H + 'px'; hEl.style.width = Wd + 'px';
+    hEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd * HANCHOR)) + 'px';
+    hEl.style.top = (Math.min(innerHeight - 6, pr.bottom) - H) + 'px';
+  }
+  window.addEventListener('resize', () => { if (lShown) placeListen(); });
+  function showFrame(i, fade) {
+    const n = hImgs[i], prev = lIdx >= 0 ? hImgs[lIdx] : null; lIdx = i;
+    n.style.transition = 'none'; n.style.opacity = '0'; n.style.zIndex = String(++lZ);
+    if (!fade) { n.style.opacity = '1'; hImgs.forEach((x) => { if (x !== n) { x.style.transition = 'none'; x.style.opacity = '0'; } }); return; }
+    void n.offsetWidth; n.style.transition = 'opacity .24s linear'; n.style.opacity = '1';
+    clearTimeout(lClr); lClr = setTimeout(() => { hImgs.forEach((x) => { if (x !== hImgs[lIdx]) { x.style.transition = 'none'; x.style.opacity = '0'; } }); }, 300);
+  }
+  const otherStage = () => window.__cgWaking || window.__cgScareBusy || window.__cgEating || window.__cgAsleep;
+  function listenLoop() {
+    clearTimeout(lT);
+    if (!listening) return;
+    if (document.hidden || cgEl.classList.contains('closed')) { lT = setTimeout(listenLoop, 500); return; }
+    /* safety net in case a player event was missed */
+    try { if (yt && ytReady && !singing && ytPlaying) { const s = yt.getPlayerState(); if (s !== 1 && s !== 3) { ytPlaying = false; endListen(); return; } } } catch (e) {}
+    placeListen();
+    showFrame((lIdx + 1) % HF.length, true);
+    lT = setTimeout(listenLoop, 312); /* 8 poses ~ 2.5 s a round */
+  }
+  function listenShow() {
+    clearTimeout(lWait);
+    if (!listening) return;
+    if (otherStage()) { lWait = setTimeout(listenShow, 300); return; } /* she is still waking up / finishing something: wait, so two of her are never on screen */
+    if (lShown) return;
+    lShown = true; clearTimeout(lHide); placeListen();
+    hEl.hidden = false; showFrame(calm ? 0 : Math.max(0, lIdx), false);
+    requestAnimationFrame(() => { hEl.style.opacity = '1'; });
+    cgEl.classList.add('listening2');
+    if (!calm) listenLoop();
+  }
+  function startListen() {
+    clearTimeout(lEnd);
+    if (listening) return;
+    listening = true; window.__cgListening = true; window.__cgMusic = true;
+    cgEl.classList.add('listening2'); /* Live2D steps aside at once; the headphones pose appears as soon as nothing else is on stage */
+    if (window.__cgEatStop) window.__cgEatStop();
+    if (window.__cgAct) { try { window.__cgAct('stand'); } catch (e) {} } /* wake her, stop walking / perching / the yarn ball */
+    preloadDance(); lIdx = -1; listenShow();
+  }
+  function endListen(now) {
+    clearTimeout(lEnd); clearTimeout(lWait);
+    if (!listening) return;
+    listening = false; window.__cgListening = false; window.__cgMusic = dancing;
+    clearTimeout(lT); lShown = false;
+    hEl.style.opacity = '0'; cgEl.classList.remove('listening2');
+    clearTimeout(lHide); lHide = setTimeout(() => { if (!lShown) { hEl.hidden = true; hImgs.forEach((x) => { x.style.transition = 'none'; x.style.opacity = '0'; }); lIdx = -1; } }, now ? 0 : 450);
+  }
+  function endListenSoon(ms) { clearTimeout(lEnd); lEnd = setTimeout(() => { if (!ytPlaying) endListen(); }, ms); }
 
   /* YouTube */
   function parse(u) {
@@ -224,14 +293,20 @@
         onError: (e) => { /* in a playlist, skip songs that can't be embedded; give up only when a whole run of them fails */
           if (curList && yt) { errCount++; let n = 5; try { n = Math.max(3, Math.min(12, (yt.getPlaylist() || []).length || 5)); } catch (x) {} if (errCount >= n) ytErr = e.data; else { try { yt.nextVideo(); } catch (x) { ytErr = e.data; } } } else ytErr = e.data;
         },
-        onStateChange: (e) => {
-          const playing = e.data === 1;
-          ytPlaying = playing; if (playing) errCount = 0;
-          if (playing) { stopSong(); setDancing(true); } else if (e.data === 2 || e.data === 0) { if (!singing) setDancing(false); }
-        },
+        onStateChange: (e) => ytState(e.data),
       },
     });
   }
+  function ytState(data) {
+    const playing = data === 1;
+    ytPlaying = playing; if (playing) errCount = 0;
+    if (playing) { stopSong(); endSilent(); if (!dancing) startListen(); else clearTimeout(lEnd); } /* a song is playing: headphones (unless she was told to dance to it) */
+    else if (data !== 3) { /* paused / ended / stopped / cued: go back to normal after a short grace period (a playlist moves on to the next song by itself) */
+      if (!singing && (data === 2 || data === 0)) setDancing(false);
+      endListenSoon(data === 0 ? 2500 : 300);
+    }
+  }
+  if (/[?&]debug\b/.test(location.search)) window.__cgYTState = (n) => { yt = yt || { getPlayerState: () => (ytPlaying ? 1 : 2), pauseVideo() {}, playVideo() {}, stopVideo() {} }; ytReady = true; ytState(n); };
   function go(p) {
     curList = !!p.list; errCount = 0;
     if (p.list) yt.loadPlaylist({ list: p.list, listType: 'playlist', index: 0 });
@@ -330,7 +405,8 @@
     } catch (e) { segs = null; }
     try {
       curSong = sg; mood = sg.calm ? 0.6 : 1;
-      if (yt && ytPlaying) yt.pauseVideo();
+      if (yt && ytPlaying) { yt.pauseVideo(); ytPlaying = false; }
+      endListen(true);
       if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') await actx.resume();
       if (!ana) { ana = actx.createAnalyser(); ana.fftSize = 1024; ana.smoothingTimeConstant = 0.3; fbuf = new Float32Array(ana.frequencyBinCount); ana.connect(actx.destination); }
@@ -350,11 +426,11 @@
   }
   /* "跳舞": dance to whatever is playing; if nothing is, she plays her own song (dance sprites lead) */
   function danceNow() { if (ytPlaying || singing) { setDancing(true); say('好喔～看我跳！', 'happy'); return true; } return sing({ dance: true }); }
-  function stopAll() { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } setDancing(false); say('好～不跳了喵。', 'happy'); }
+  function stopAll() { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } ytPlaying = false; setDancing(false); endListen(); say('好～不跳了喵。', 'happy'); }
   /* a quiet, sound-free dance or 'singing' pose, played as an idle action (sprites only, no music) */
   function endSilent() { if (!silentKey) return; silentKey = null; clearTimeout(silentT); if (!singing && !ytPlaying) setDancing(false); }
   function silentDance(key) {
-    if (!DS[key] || silentKey || dancing || singing || ytPlaying || calm || document.hidden || cgEl.classList.contains('closed')) return false;
+    if (!DS[key] || silentKey || dancing || listening || singing || ytPlaying || calm || document.hidden || cgEl.classList.contains('closed')) return false;
     silentKey = key; setDancing(true);
     silentT = setTimeout(endSilent, 13000);
     return true;
@@ -378,5 +454,5 @@
   window.__cgDanceNow = danceNow; window.__cgMusicStop = stopAll;
   window.__cgSing = sing; window.__cgDance = setDancing;
   pan.querySelector('#cgSing').addEventListener('click', () => sing(pan.querySelector('#cgSongSel').value || undefined));
-  pan.querySelector('#cgMStop').addEventListener('click', () => { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } setDancing(false); });
+  pan.querySelector('#cgMStop').addEventListener('click', () => { stopSong(); if (yt && ytReady) { try { yt.pauseVideo(); } catch (e) {} } ytPlaying = false; setDancing(false); endListen(); });
 })();

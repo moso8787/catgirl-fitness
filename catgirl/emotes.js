@@ -21,7 +21,7 @@
 
   const closed = () => { const b = document.getElementById('cg'); return !b || b.classList.contains('closed'); };
   const cgm = () => window.__catgirl;
-  const SPRITES = ['cgEat', 'cgDance', 'cgPerch', 'cgDoodle', 'cgWake', 'cgWalk', 'cgSleep'];
+  const SPRITES = ['cgEat', 'cgListen', 'cgDance', 'cgPerch', 'cgDoodle', 'cgWake', 'cgWalk', 'cgSleep'];
   const vis = (el) => { if (!el || el.hidden) return null; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.3) return null; const r = el.getBoundingClientRect(); return r.width > 20 && r.height > 20 ? r : null; };
   /* her head in a sprite picture: found once per picture by scanning its transparent background (top of the opaque area, centre/width of the top 14%) */
   const headCache = {};
@@ -160,7 +160,7 @@
   setInterval(() => {
     if (document.hidden) { kill('zzz'); return; }
     if (window.__cgAsleep) { if (!act.zzz) show('zzz'); } else kill('zzz');
-    if (window.__cgMusic && !window.__cgAsleep && Date.now() - noteAt > 4500) { noteAt = Date.now(); show('note'); }
+    if (window.__cgMusic && !window.__cgAsleep && Date.now() - noteAt > (window.__cgListening ? 3000 : 4500)) { noteAt = Date.now(); show('note'); }
     const d = new Date(), hm = d.getHours() * 60 + d.getMinutes(), meal = (hm >= 690 && hm <= 735) ? 'l' : (hm >= 1050 && hm <= 1095) ? 'd' : '';
     if (meal && !window.__cgAsleep && document.hasFocus() && !window.__cgMusic) {
       const k = 'cg-fish-' + d.toDateString() + meal; let done = false; try { done = !!localStorage.getItem(k); } catch (e) {}
