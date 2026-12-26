@@ -33,16 +33,17 @@
   };
   window.addEventListener('storage', (e) => { if (e.key === DBK) { store = rd(DBK, {}); fire(); } });
 
-  /* backup format shared with the artifact version: {format:'cgfit-v1', workouts:[{id,...}], plan, profile, health} */
+  /* backup format shared with the artifact version: {format:'cgfit-v1', workouts:[{id,...}], plan, profile, goal, health} */
   function exportAll() {
     const w = colDocs('workouts').map((d) => ({ id: d.id, ...d.data() }));
-    return { format: 'cgfit-v1', at: new Date().toISOString(), workouts: w, plan: store['settings/plan'] || null, profile: store['settings/profile'] || null, health: store['health/log'] || null };
+    return { format: 'cgfit-v1', at: new Date().toISOString(), workouts: w, plan: store['settings/plan'] || null, profile: store['settings/profile'] || null, goal: store['settings/goal'] || null, health: store['health/log'] || null };
   }
   function importAll(o) {
     if (!o || o.format !== 'cgfit-v1' || !Array.isArray(o.workouts)) throw new Error('這不是備份檔');
     o.workouts.forEach((r) => { if (r && r.id) { const { id, ...rest } = r; store['workouts/' + id] = rest; } });
     if (o.plan && o.plan.plan) store['settings/plan'] = o.plan;
     if (o.profile) store['settings/profile'] = o.profile;
+    if (o.goal) store['settings/goal'] = o.goal;
     if (o.health && o.health.days) store['health/log'] = window.HealthImport ? { ...window.HealthImport.merge(store['health/log'], o.health), at: new Date().toISOString() } : o.health;
     save(); fire();
     return o.workouts.length;
