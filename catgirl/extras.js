@@ -157,7 +157,7 @@
     if (state === 'walking') state = 'awake';
   }
   function walk(force) {
-    if (window.__cgMusic || window.__cgWaking || perched || doodling || scaring || calm || state !== 'awake' || closed() || !cg() || document.hidden) return false;
+    if (window.__cgMusic || window.__cgWaking || window.__cgEating || perched || doodling || scaring || calm || state !== 'awake' || closed() || !cg() || document.hidden) return false;
     if ((!force && Date.now() - lastAct < 8000) || document.activeElement === document.getElementById('cgIn')) return false;
     const pr = panel.getBoundingClientRect();
     const startX = pr.left, dist = Math.min(innerWidth - pr.width - 30, 560);
@@ -199,6 +199,7 @@
     endPerch(); endDoodle(); try { purrKill(); } catch (e) {}
     if (state === 'asleep') { wake(true); setTimeout(() => throwBall(tx), 700); return true; }
     if (state !== 'awake' || closed() || !cg() || document.hidden) return false;
+    stopAll(); /* 一次只能有一隻：先收掉吃東西、起床動畫、坐/跳等，再開始追球 */
     const pr = panel.getBoundingClientRect(), ground = pr.bottom;
     tx = Math.max(170, Math.min(innerWidth - 90, tx));
     state = 'walking'; touch();
