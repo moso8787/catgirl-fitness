@@ -33,6 +33,7 @@
   pan.id = 'cgMusic';
   pan.innerHTML = '<div id="cgYT"><div id="cgYTp"></div></div>' +
     '<div class="r"><input id="cgYTin" type="text" placeholder="貼上 YouTube 歌曲或播放清單連結" aria-label="YouTube 連結"><button id="cgYTgo">播放</button></div>' +
+    '<div class="r"><select id="cgHist" aria-label="放過的歌單"><option value="">📜 放過的歌（自動存）</option></select><button id="cgHistGo" title="播放這個">▶</button><button id="cgHistDel" title="從清單移除">🗑</button></div>' +
     '<div class="r"><label for="cgYTvol" style="white-space:nowrap">🔊 音樂音量</label><input id="cgYTvol" type="range" min="0" max="100" step="1" value="100" aria-label="音樂音量（YouTube）" style="min-height:34px;padding:0"><span id="cgYTvolN" style="min-width:2.4em;text-align:right">100</span></div>' +
     '<div class="r"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input id="cgYTpop" type="checkbox" style="flex:none;min-height:0;width:18px;height:18px;padding:0"> 🪟 用獨立小視窗播放（換頁、重新整理也不會斷）</label><span id="cgYTnote" style="width:100%;opacity:.75;font-size:12px"></span></div>' +
     '<div class="r"><button id="cgTap">🥁 拍一下對節奏</button><span id="cgBpm"></span></div>' +
@@ -390,7 +391,7 @@
   }
   function ytState(data) {
     const playing = data === 1;
-    ytPlaying = playing; if (playing) { errCount = 0; applyYtVol(false); }
+    const was = ytPlaying; ytPlaying = playing; if (playing) { errCount = 0; applyYtVol(false); if (!was) histRecord(); }
     if (playing) { stopSong(); endSilent(); if (!dancing) startListen(); else clearTimeout(lEnd); } /* a song is playing: headphones (unless she was told to dance to it) */
     else if (data !== 3) { /* paused / ended / stopped / cued: go back to normal after a short grace period (a playlist moves on to the next song by itself) */
       if (!singing && (data === 2 || data === 0)) setDancing(false);
@@ -429,6 +430,38 @@
     try { localStorage.setItem('cg-music-url', inEl.value); } catch (e) {}
     startP(p);
   });
+
+  /* history of played YouTube links (auto-saved when a song really starts playing; stored in localStorage 'cg-music-hist') */
+  const histEl = pan.querySelector('#cgHist');
+  let hist = []; try { const h = JSON.parse(localStorage.getItem('cg-music-hist') || '[]'); if (Array.isArray(h)) hist = h.filter((x) => x && x.url && parse(x.url)).slice(0, 30); } catch (e) {}
+  const hkey = (p) => (p.list ? 'L' + p.list : 'V' + p.v);
+  const histSave = () => { try { localStorage.setItem('cg-music-hist', JSON.stringify(hist)); } catch (e) {} };
+  function histPaint() {
+    histEl.innerHTML = '<option value="">📜 放過的歌（自動存，共 ' + hist.length + '）</option>';
+    hist.forEach((x, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = (x.list ? '📃 ' : '🎵 ') + (x.title || x.url); histEl.appendChild(o); });
+  }
+  async function histTitle(x) {
+    try {
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(x.url));
+      if (r.ok) { const j = await r.json(); if (j && j.title) { x.title = String(j.title).slice(0, 80); histSave(); histPaint(); } }
+    } catch (e) {}
+  }
+  function histRecord() {
+    let url = ''; try { url = localStorage.getItem('cg-music-url') || ''; } catch (e) {}
+    const p = parse(url); if (!p) return;
+    const k = hkey(p), at = hist.findIndex((x) => hkey(parse(x.url)) === k);
+    let x = at >= 0 ? hist.splice(at, 1)[0] : { url: url.trim(), list: !!p.list, title: '' };
+    x.url = url.trim(); x.t = Date.now(); hist.unshift(x); hist = hist.slice(0, 30);
+    histSave(); histPaint(); if (!x.title) histTitle(x);
+  }
+  histPaint(); hist.filter((x) => !x.title).slice(0, 5).forEach(histTitle);
+  const histPick = () => { const x = hist[+histEl.value]; return histEl.value !== '' && x ? x : null; };
+  pan.querySelector('#cgHistGo').addEventListener('click', () => {
+    const x = histPick(); if (!x) return;
+    inEl.value = x.url; try { localStorage.setItem('cg-music-url', x.url); } catch (e) {}
+    const p = parse(x.url); if (p) { if (singing) stopSong(); ytErr = 0; startP(p); }
+  });
+  pan.querySelector('#cgHistDel').addEventListener('click', () => { const x = histPick(); if (!x) return; hist.splice(+histEl.value, 1); histSave(); histPaint(); });
 
   /* her own songs */
   const sas = {}, infos = {};
