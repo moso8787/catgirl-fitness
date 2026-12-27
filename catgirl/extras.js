@@ -7,7 +7,11 @@
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   /* per-page settings (set before this file loads by whoever embeds her, e.g. Home Assistant): { noScare, skip:['walk','perch',...] } */
   const HOST = window.__CG_HOST || {}, SKIP = HOST.skip || [];
-  const SLEEP_AFTER = 3 * 60000;
+  /* 閒置才藝（讀書／健身）開關：預設關閉（TALENTS 為空），行為和以前完全一樣：3 分鐘沒反應就睡。
+     圖到了之後由頁面設 window.__CG_HOST = { talents: ['study','workout'] }（並在 act() 加上對應動作）才會啟用：
+     90 秒～6 分鐘之間約 75% 的空檔輪流做才藝，6 分鐘才睡覺。 */
+  const TALENTS = (HOST.talents || []).filter((k) => SKIP.indexOf(k) < 0);
+  const SLEEP_AFTER = TALENTS.length ? 6 * 60000 : 3 * 60000, ROUTINE_AFTER = 90000;
   const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `${window.__CG_BASE||''}catgirl/sleep/sleep_0${i}.webp?v=4`);
   const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `${window.__CG_BASE||''}catgirl/walk/walk_0${i}.webp?v=7`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
   WFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
@@ -93,7 +97,7 @@
   }
   const touch2 = () => { lastAct = Date.now(); };
   function sleep() {
-    if (state !== 'awake' || closed() || !cg() || window.__cgMusic || scaring || doodling || window.__cgWaking) return;
+    if (state !== 'awake' || studying || closed() || !cg() || window.__cgMusic || scaring || doodling || window.__cgWaking) return;
     if (window.__cgEating && window.__cgEatStop) window.__cgEatStop(); /* 要睡了就先把吃東西收掉，不要兩個疊在一起 */
     endPerch(); state = 'asleep'; window.__cgAsleep = true;
     frame = 0; clearInterval(sleepAnim);
@@ -135,11 +139,12 @@
     if (!text) text = ['唔…再五分鐘…', '喵…那是我的魚…', '嘿嘿…好香喔…'][Math.floor(Math.random() * 3)];
     if (state === 'asleep' && window.__cgSay) { window.__cgSay(text, 'sleepy'); recent.push(text.slice(0, 12)); if (recent.length > 3) recent.shift(); }
   }
-  function wake(quiet) {
+  function wake(quiet, skipAnim) {
     if (state !== 'asleep') return;
     state = 'awake'; window.__cgAsleep = false; lastAct = Date.now();
     sleepImg.hidden = true; box.classList.remove('asleep'); clearTimeout(dreamT); clearInterval(sleepAnim);
-    playWake();
+    if (skipAnim) { clearTimeout(wT); if (wBreath) { wBreath.cancel(); wBreath = null; } wEl.style.opacity = '0'; wEl.hidden = true; box.classList.remove('waking'); window.__cgWaking = false; }
+    else playWake();
     try {
       if (!quiet && cg()) {
         if (Math.random() < 0.7) { cg().setExp('angry', 3000); if (window.__cgSay) window.__cgSay(['唔…吵醒人家了啦。', '哼，我正夢到好吃的耶！', '嗚…還想再睡一下…'][Math.floor(Math.random() * 3)], 'angry', true); }
@@ -637,10 +642,129 @@
   window.addEventListener('pointerdown', endDoodle, { passive: true });
   window.addEventListener('cg-activity', endDoodle);
   function release() { holds.ParamSit.tgt = 0; holds.ParamBodyAngleY.tgt = 0; clearTimeout(holdT); if (perched) endPerch(); }
+
+  /* ===== 閒置讀書（新造型）：final_1~8.png（讀書／翻頁／抬頭，第 5 格不用），384x512 透明底、同位置同大小。
+     一次只顯示一張，直接切換不淡入淡出，整張圖不位移不縮放。
+     流程：turn_1 讀書 8~12 秒 → 翻頁（TURN 逐格播，回 turn_1）→ 翻 2~3 次後抬頭一次（LOOK 逐格播，回 turn_1）→ 繼續讀到結束。
+     一次讀書 30~45 秒，結束前至少抬頭一次，抬頭只在翻頁之後。任何互動（點擊、按鍵、說話、放歌、換頁籤）立刻中斷。
+     要換格數／毫秒只改下面兩個陣列：n＝圖的編號、ms＝該格停留毫秒。 */
+  /* ---- 設定（換圖組只改這一段）----
+     *_SRC：圖路徑樣板，{n} 換成格數；翻頁組與抬頭組可指向同一組或不同組。
+     *_SEQ：依序播放的格數；*_MS：每格停留毫秒（長度要與 SEQ 相同）。播完回到 REST（讀書格）。
+     例（同一張 8 格圖）：TURN_SRC=LOOK_SRC='catgirl/study/s_{n}.png?v=5'，REST=1，TURN_SEQ=[2,3,4,5]，LOOK_SEQ=[6,7,8,6]。 */
+  const SB = (window.__CG_BASE||'');
+  const TURN_SRC = SB + 'catgirl/study/final_{n}.png?v=5', LOOK_SRC = TURN_SRC; /* 最終版：同一張 8 格圖（第 5 格畫錯，不用）。1 讀書、2~4 翻頁、6~8 抬頭托臉 */
+  const REST_SRC = TURN_SRC.replace('{n}', 1);
+  const TURN_SEQ = [2, 3, 4], TURN_MS = [230, 230, 290]; /* 第 4 格＝書頁壓平在右邊，停久一點 */
+  const LOOK_SEQ = [6, 7, 8, 6], LOOK_MS = [250, 2000, 1500, 250]; /* 6 是過渡，要短；7 托臉想 2 秒；8 微笑 1.5 秒 */
+  /* 連續讀書＋趴睡設定：讀書不再自己結束；每完成一輪（翻頁 2~3 次＋抬頭一次）算 1，達到目標輪數就在該輪結束處趴睡。
+     ROUNDS_MIN~MAX＝目標輪數（含），每次重新抽。輪數期間有任何互動（lastAct 變了）就歸零重抽。
+     NAP_SEQ：[格數, 毫秒]（1＝final_1 裝沒事）；NAP_LOOP：趴睡循環，從 nap_6 開始算 NAP_TOTAL_MS 後醒來（最後一格播完才醒）；NAP_WAKE：醒來序列，之後回讀書格。 */
+  const ROUNDS_MIN = 5, ROUNDS_MAX = 6;
+  const NAP_TPL = SB + 'catgirl/study/nap_{n}.png?v=1';
+  const NAP_SEQ = [[2, 1500], [3, 1000], [2, 600], [3, 1000], [4, 1200], [1, 1500], [5, 1000], [6, 800]];
+  const NAP_LOOP = [[7, 1500], [8, 1500]], NAP_TOTAL_MS = 30000, NAP_WAKE = [[6, 400]];
+  const napSrc = (n) => (n === 1 ? REST_SRC : NAP_TPL.replace('{n}', n));
+  const NAP_URLS = Array.from(new Set([].concat(NAP_SEQ, NAP_LOOP, NAP_WAKE).map((x) => napSrc(x[0]))));
+  const mk = (tpl, seq, ms) => seq.map((n, i) => ({ src: tpl.replace('{n}', n), ms: ms[i] }));
+  const TURN = mk(TURN_SRC, TURN_SEQ, TURN_MS), LOOK = mk(LOOK_SRC, LOOK_SEQ, LOOK_MS);
+  const READ_SRC = REST_SRC;
+  const STUDY_URLS = Array.from(new Set([READ_SRC].concat(TURN.map((t) => t.src), LOOK.map((t) => t.src), NAP_URLS)));
+  let studying = false, sT = 0, sPre = false;
+  const drawTarget = () => ROUNDS_MIN + Math.floor(Math.random() * (ROUNDS_MAX - ROUNDS_MIN + 1));
+  let sRounds = 0, sTarget = drawTarget(), sMark = lastAct; /* 輪數在換分頁（endStudy）時保留；只有 lastAct 變了才歸零 */
+  window.__cgStudyLog = [];
+  const slog = (ev) => { window.__cgStudyLog.push([Date.now(), ev, sRounds, sTarget]); if (window.__cgStudyLog.length > 300) window.__cgStudyLog.shift(); };
+  const sEl = document.createElement('img');
+  sEl.id = 'cgStudy'; sEl.hidden = true; sEl.draggable = false; sEl.alt = '貓娘在讀書';
+  sEl.style.cssText = 'position:fixed;z-index:22;user-select:none;pointer-events:none;';
+  document.body.appendChild(sEl);
+  const sZ = document.createElement('div'); /* 趴睡的 Zzz：樣式同 #cgZ，掛在讀書圖頭的右上方 */
+  sZ.id = 'cgSZ'; sZ.setAttribute('aria-hidden', 'true'); sZ.innerHTML = '<i>z</i><i>Z</i><i>Z</i>'; document.body.appendChild(sZ);
+  const stZ = document.createElement('style');
+  stZ.textContent = '#cgSZ{position:fixed;z-index:23;width:60px;height:60px;pointer-events:none;display:none}#cgSZ.on{display:block}' +
+    '#cgSZ i{position:absolute;left:0;bottom:0;font:700 16px/1 system-ui,sans-serif;font-style:normal;color:#cfe6ff;text-shadow:0 0 6px rgba(120,180,255,.7);opacity:0;animation:cgz 3.3s ease-in-out infinite}' +
+    '#cgSZ i:nth-child(2){animation-delay:1.1s;font-size:20px}#cgSZ i:nth-child(3){animation-delay:2.2s;font-size:25px}';
+  document.head.appendChild(stZ);
+  const stS = document.createElement('style'); stS.textContent = '#cg.studying #cgCanvas{visibility:hidden}'; document.head.appendChild(stS);
+  function placeS() {
+    const pr = panel.getBoundingClientRect(), H = Math.min(300, innerHeight * 0.42) * Math.min(1, pr.height / 320), Wd = H * 0.75;
+    sEl.style.height = H + 'px'; sEl.style.width = Wd + 'px';
+    sEl.style.left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2)) + 'px';
+    const top = Math.min(innerHeight - 6, pr.bottom) - H, left = Math.max(4, Math.min(innerWidth - Wd - 4, pr.left + pr.width / 2 - Wd / 2));
+    sEl.style.top = top + 'px';
+    sZ.style.left = (left + Wd * 0.62) + 'px'; sZ.style.top = (top + H * 0.14 - 60) + 'px'; /* 圖寬 62%、圖高 14% 處往上飄 */
+  }
+  window.addEventListener('resize', () => { if (studying) placeS(); });
+  function preS() { if (sPre) return; sPre = true; window.__cgStudyImgs = STUDY_URLS.map((u) => { const im = new Image(); im.src = u; return im; }); }
+  setTimeout(preS, 6000);
+  const sShowUrl = (u) => { if (sEl.getAttribute('src') !== u) sEl.src = u; };
+  function endStudy() {
+    if (!studying) return;
+    studying = false; clearTimeout(sT); sZ.classList.remove('on');
+    sEl.hidden = true; box.classList.remove('studying');
+  }
+  function startStudy() {
+    if (studying || calm || !sEl.animate || state !== 'awake' || !cg()) return false;
+    if (lastAct !== sMark) { sRounds = 0; sTarget = drawTarget(); sMark = lastAct; } /* 上次之後有互動：重新計算 */
+    preS(); studying = true; placeS(); sShowUrl(READ_SRC); sEl.hidden = false; box.classList.add('studying'); slog('start');
+    const later = (ms, f) => { sT = setTimeout(() => { if (studying) f(); }, ms); };
+    const bad = () => window.__cgMusic || window.__cgEating || document.hidden;
+    const play = (seq, done) => { let i = 0; const step = () => { if (i >= seq.length) { sShowUrl(READ_SRC); done(); return; } sShowUrl(seq[i].src); const ms = seq[i].ms; i++; later(ms, step); }; step(); };
+    const playN = (seq, done) => play(seq.map((x) => ({ src: napSrc(x[0]), ms: x[1] })), done);
+    const tooIdle = () => Date.now() - lastAct > SLEEP_AFTER; /* 該去睡了：結束讀書，讓排程的 sleep() 接手 */
+    const round = () => { /* 一輪：讀 → 翻頁 → …（2~3 次）→ 抬頭 */
+      let flips = 0; const lookAfter = 2 + Math.floor(Math.random() * 2);
+      const reading = () => {
+        if (bad()) { endStudy(); return; }
+        later(8000 + Math.random() * 4000, () => {
+          if (bad()) { endStudy(); return; }
+          play(TURN, () => {
+            flips++;
+            if (flips >= lookAfter) play(LOOK, roundDone); else reading();
+          });
+        });
+      };
+      reading();
+    };
+    const resetCount = () => { sRounds = 0; sTarget = drawTarget(); sMark = lastAct; };
+    const roundDone = () => {
+      if (bad()) { endStudy(); return; }
+      if (lastAct !== sMark) resetCount(); else sRounds++; /* 輪中有互動：這輪不算，歸零重抽 */
+      slog('round');
+      if (tooIdle()) { endStudy(); return; }
+      if (sRounds >= sTarget) nap(); else round();
+    };
+    const nap = () => {
+      slog('nap');
+      playN(NAP_SEQ.slice(0, -1), () => { /* 到 nap_6 為止（nap_6 當作計時起點） */
+        const t6 = Date.now(), last = NAP_SEQ[NAP_SEQ.length - 1];
+        sShowUrl(napSrc(last[0]));
+        later(last[1], () => {
+          sZ.classList.add('on'); slog('zzz');
+          let k = 0;
+          const loop = () => {
+            if (bad()) { endStudy(); return; }
+            if (Date.now() - t6 >= NAP_TOTAL_MS) { /* 醒來 */
+              sZ.classList.remove('on');
+              playN(NAP_WAKE, () => { resetCount(); slog('napEnd'); if (tooIdle()) endStudy(); else round(); });
+              return;
+            }
+            const f = NAP_LOOP[k++ % NAP_LOOP.length]; sShowUrl(napSrc(f[0])); later(f[1], loop);
+          };
+          loop();
+        });
+      });
+    };
+    round();
+    return true;
+  }
+  ['pointerdown', 'keydown', 'cg-activity'].forEach((n) => window.addEventListener(n, () => { if (studying) { endStudy(); touch(); } }, { passive: true }));
+
   /* one animation at a time: stop everything that may be on screen (peek/jump, doodle, perch, walk, wake-up) */
   function stopAll() {
     if (scaring) { scAbort = true; [pkImg, jmp].forEach((e) => { try { e.getAnimations().forEach((a) => a.cancel()); } catch (x) {} }); }
-    endPerch(); endDoodle();
+    endPerch(); endDoodle(); endStudy();
     if (window.__cgEating && window.__cgEatStop) window.__cgEatStop();
     if (state === 'walking') stopWalk();
     if (window.__cgWaking) { clearTimeout(wT); wEl.style.opacity = '0'; box.classList.remove('waking'); wEl.hidden = true; window.__cgWaking = false; }
@@ -650,7 +774,7 @@
     if (!cg()) return;
     if (name !== 'sleep') stopAll();
     if (name === 'sleep') { sleep(); return; }
-    if (state === 'asleep') wake(true); /* she was told to do something: get up first instead of ignoring it */
+    if (state === 'asleep') wake(true, name === 'study'); /* she was told to do something: get up first instead of ignoring it */
     if (state === 'walking' && name === 'walk') return;
     if (state === 'walking' && name !== 'walk') stopWalk();
     release();
@@ -660,13 +784,14 @@
     else if (name === 'perch') { if (!perch()) { holds.ParamSit.tgt = 1; holdT = setTimeout(release, 25000); } }
     else if (name === 'sit') { holds.ParamSit.tgt = 1; holdT = setTimeout(release, 25000); }
     else if (name === 'doodle') { if (!doodle()) { holds.ParamBodyAngleY.tgt = -10; holdT = setTimeout(release, 7000); } }
+    else if (name === 'study') startStudy();
     else if (name === 'crouch') { holds.ParamBodyAngleY.tgt = -10; holdT = setTimeout(release, 7000); }
   }
   window.__cgAct = act;
   /* when bored: after 10 s without the visitor doing anything (and 10 s after her last action ended) she picks something quiet on her own,
      never the same one twice in a row. These do not reset the sleep timer. */
-  let lastBusy = Date.now(), lastPick = '';
-  const busyNow = () => window.__cgEating || perched || doodling || scaring || state !== 'awake' || window.__cgMusic || window.__cgWaking || holds.ParamSit.tgt > 0 || holds.ParamBodyAngleY.tgt < 0;
+  let lastBusy = Date.now(), lastPick = '', lastTalent = '';
+  const busyNow = () => studying || window.__cgEating || perched || doodling || scaring || state !== 'awake' || window.__cgMusic || window.__cgWaking || holds.ParamSit.tgt > 0 || holds.ParamBodyAngleY.tgt < 0;
   const AUTO = ['walk', 'sit', 'doodle', 'perch', 'sway', 'crouch', 'dance:A', 'dance:B', 'dance:C', 'sing:I', 'sing:L', 'sing:R'].filter((k) => SKIP.indexOf(k) < 0);
   setInterval(() => {
     const now = Date.now();
@@ -674,7 +799,9 @@
     if (now - lastAct < 10000 || now - lastBusy < 10000) return;
     lastBusy = now;
     if (!HOST.noScare && Math.random() < 0.05) { scare(); return; }
-    let pick; do { pick = AUTO[Math.floor(Math.random() * AUTO.length)]; } while (pick === lastPick);
+    let pick;
+    if (TALENTS.length && now - lastAct >= ROUTINE_AFTER && now - lastAct < SLEEP_AFTER && Math.random() < 0.75) { pick = TALENTS[(TALENTS.indexOf(lastTalent) + 1) % TALENTS.length]; lastTalent = pick; }
+    else do { pick = AUTO[Math.floor(Math.random() * AUTO.length)]; } while (pick === lastPick);
     lastPick = pick;
     if (pick.indexOf(':') > 0) { if (!(window.__cgSilentDance && window.__cgSilentDance(pick.split(':')[1]))) act('sway'); }
     else act(pick);
