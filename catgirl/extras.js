@@ -9,9 +9,9 @@
   const HOST = window.__CG_HOST || {}, SKIP = HOST.skip || [];
   /* 閒置才藝（讀書／健身）開關：預設關閉（TALENTS 為空），行為和以前完全一樣：3 分鐘沒反應就睡。
      圖到了之後由頁面設 window.__CG_HOST = { talents: ['study','workout'] }（並在 act() 加上對應動作）才會啟用：
-     90 秒～6 分鐘之間約 75% 的空檔輪流做才藝，6 分鐘才睡覺。 */
+     5 分鐘～1 小時之間約 75% 的空檔輪流做才藝，1 小時才睡覺。 */
   const TALENTS = (HOST.talents || []).filter((k) => SKIP.indexOf(k) < 0);
-  const SLEEP_AFTER = TALENTS.length ? 6 * 60000 : 3 * 60000, ROUTINE_AFTER = 90000;
+  const SLEEP_AFTER = TALENTS.length ? 60 * 60000 : 3 * 60000, ROUTINE_AFTER = 5 * 60000; /* 有才藝時：閒置 5 分鐘才開始讀書／健身，閒置 1 小時才睡；沒有才藝時維持 3 分鐘睡 */
   const FRAMES = [1, 2, 3, 4, 5, 6].map((i) => `${window.__CG_BASE||''}catgirl/sleep/sleep_0${i}.webp?v=4`);
   const WFRAMES = [2, 3, 4, 6, 7, 8].map((i) => `${window.__CG_BASE||''}catgirl/walk/walk_0${i}.webp?v=7`) /* frames 1 and 5 duplicate the landing poses 8 and 4, which made the stride stall */;
   WFRAMES.forEach((u) => { const im = new Image(); im.src = u; });
@@ -670,7 +670,12 @@
   const TURN = mk(TURN_SRC, TURN_SEQ, TURN_MS), LOOK = mk(LOOK_SRC, LOOK_SEQ, LOOK_MS);
   const READ_SRC = REST_SRC;
   const STUDY_URLS = Array.from(new Set([READ_SRC].concat(TURN.map((t) => t.src), LOOK.map((t) => t.src), NAP_URLS)));
-  let studying = false, sT = 0, sPre = false;
+  let studying = false, sT = 0, sPre = false, sDreamT = 0, lastNapTalk = '';
+  /* 讀書時安靜：讀書期間 window.__cgStudying = true，chat.js 的自動閒聊（約每 30 秒一句）和主動搭話看到就不說；聊天輸入照常回答。 */
+  window.__cgStudying = false;
+  /* 趴睡夢話：每次趴睡說一句（趴下後 3~6 秒），不連續同一句。顯示方式比照睡覺的夢話：__cgSay(text, 'sleepy', 靜音)，沒有聲音。 */
+  const NAP_TALK = ["這題…選…小魚乾…", "老師…我沒有睡…我在用眼皮看書…", "一加一…等於…兩條烤魚…", "書…不可以吃…嗎…舔一口就好…", "第三頁…第三頁…怎麼還是第三頁…", "我考了一百分…獎品是…罐罐…", "不要追我…數學課本長腳了…", "再五分鐘…再五分鐘就讀第二行…", "口水…不是我的…是書流的…", "喵…知識…從耳朵…漏出去了…", "老闆…這本書…我要大份的…加蛋…", "這個字…長得好像…鮪魚罐頭…", "我不是在睡…我在…跟桌子抱抱…", "翻頁…好累…請書自己翻…", "誰…把枕頭…印滿了字…", "報告老師…作業被我…吃掉了…很好吃…", "貓咪大學…第一名…畢業…喵嘿嘿…", "啞鈴…走開…今天是…讀書日…", "再吵…就把你…畫進課本裡…", "答案是C…C是…吃飯的吃…"];
+  let napBag = []; /* 洗牌袋：20 句輪完才重洗，洗牌後第一句不等於上一句 */
   const drawTarget = () => ROUNDS_MIN + Math.floor(Math.random() * (ROUNDS_MAX - ROUNDS_MIN + 1));
   let sRounds = 0, sTarget = drawTarget(), sMark = lastAct; /* 輪數在換分頁（endStudy）時保留；只有 lastAct 變了才歸零 */
   window.__cgStudyLog = [];
@@ -701,13 +706,13 @@
   const sShowUrl = (u) => { if (sEl.getAttribute('src') !== u) sEl.src = u; };
   function endStudy() {
     if (!studying) return;
-    studying = false; clearTimeout(sT); sZ.classList.remove('on');
+    studying = false; window.__cgStudying = false; clearTimeout(sT); clearTimeout(sDreamT); sZ.classList.remove('on');
     sEl.hidden = true; box.classList.remove('studying');
   }
   function startStudy() {
     if (studying || calm || !sEl.animate || state !== 'awake' || !cg()) return false;
     if (lastAct !== sMark) { sRounds = 0; sTarget = drawTarget(); sMark = lastAct; } /* 上次之後有互動：重新計算 */
-    preS(); studying = true; placeS(); sShowUrl(READ_SRC); sEl.hidden = false; box.classList.add('studying'); slog('start');
+    preS(); studying = true; window.__cgStudying = true; placeS(); sShowUrl(READ_SRC); sEl.hidden = false; box.classList.add('studying'); slog('start');
     const later = (ms, f) => { sT = setTimeout(() => { if (studying) f(); }, ms); };
     const bad = () => window.__cgMusic || window.__cgEating || document.hidden;
     const play = (seq, done) => { let i = 0; const step = () => { if (i >= seq.length) { sShowUrl(READ_SRC); done(); return; } sShowUrl(seq[i].src); const ms = seq[i].ms; i++; later(ms, step); }; step(); };
@@ -742,6 +747,15 @@
         sShowUrl(napSrc(last[0]));
         later(last[1], () => {
           sZ.classList.add('on'); slog('zzz');
+          clearTimeout(sDreamT);
+          sDreamT = setTimeout(() => { /* 夢話 */
+            if (!studying || document.hidden || closed() || !window.__cgSay) return;
+            if (!napBag.length) { napBag = NAP_TALK.slice(); for (let i = napBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [napBag[i], napBag[j]] = [napBag[j], napBag[i]]; } if (napBag[napBag.length - 1] === lastNapTalk) napBag.unshift(napBag.pop()); } /* 從尾端取，所以尾端不能等於上一句 */
+            const t = napBag.pop(); lastNapTalk = t;
+            window.__cgAsleep = true; /* 只在這一下：和睡覺夢話一樣不跳表情符號（說話函式同步判斷） */
+            try { window.__cgSay(t, 'sleepy', true); } finally { window.__cgAsleep = false; }
+            slog('dream');
+          }, 3000 + Math.random() * 3000);
           let k = 0;
           const loop = () => {
             if (bad()) { endStudy(); return; }
@@ -770,11 +784,26 @@
     if (window.__cgWaking) { clearTimeout(wT); wEl.style.opacity = '0'; box.classList.remove('waking'); wEl.hidden = true; window.__cgWaking = false; }
   }
   window.__cgStopAll = stopAll;
+
+  /* ===== 收起貓娘（#cg.closed）：所有疊在頁面上的圖（睡、走、坐卡片、畫圈、讀書、健身、跳舞、聽歌、吃東西）一起收掉，歌繼續播。
+     走路／坐卡片／畫圈／讀書／健身／吃東西／出場在收起的當下就中斷；睡著只是藏起來（再打開還在睡）；
+     聽歌、跳舞的圖只是藏起來，歌還在播的話重新打開就會再戴上耳機／繼續跳。 ===== */
+  const stC = document.createElement('style');
+  stC.textContent = 'html.cg-closed :is(#cgSleep,#cgZ,#cgWake,#cgWalk,#cgPerch,#cgDoodle,#cgStudy,#cgSZ,#cgPress,#cgDance,#cgSpot,#cgListen,#cgEat,#cgEatFood,#cgBall){display:none!important}';
+  document.head.appendChild(stC);
+  let wasClosed = false;
+  const syncClosed = () => {
+    const c = closed(); if (c === wasClosed) return; wasClosed = c;
+    document.documentElement.classList.toggle('cg-closed', c);
+    if (c) stopAll();
+  };
+  new MutationObserver(syncClosed).observe(box, { attributes: true, attributeFilter: ['class'] });
+  syncClosed();
   function act(name) {
     if (!cg()) return;
     if (name !== 'sleep') stopAll();
     if (name === 'sleep') { sleep(); return; }
-    if (state === 'asleep') wake(true, name === 'study'); /* she was told to do something: get up first instead of ignoring it */
+    if (state === 'asleep') wake(true, name === 'study' || name === 'stand'); /* 'stand'＝餵食／聽歌叫她起來：略過起床動畫，才不會一隻在起床、一隻在吃（兩隻同時出現）*/ /* she was told to do something: get up first instead of ignoring it */
     if (state === 'walking' && name === 'walk') return;
     if (state === 'walking' && name !== 'walk') stopWalk();
     release();
