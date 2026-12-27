@@ -525,7 +525,7 @@
     qFetching = false;
   }
   function qCan() {
-    if (!cg || busy || away() || window.__cgAsleep || window.__cgMusic || window.__cgScareBusy || window.__cgWaking) return false;
+    if (!cg || busy || away() || window.__cgAsleep || window.__cgStudying || window.__cgMusic || window.__cgScareBusy || window.__cgWaking) return false; /* 讀書時安靜 */
     if (document.getElementById('cg').classList.contains('closed') || document.activeElement === inp || inp.value) return false;
     if (speaking || typing || Date.now() - lastAct < 6000) return false;
     return true;
@@ -545,7 +545,7 @@
 
   /* she occasionally speaks first: every ~5 min, if the viewer is active, up to 6 times per visit */
   setInterval(() => {
-    if (!cg || (!sample && !tok()) || busy || away() || asked >= 6 || window.__cgAsleep) return;
+    if (!cg || (!sample && !tok()) || busy || away() || asked >= 6 || window.__cgAsleep || window.__cgStudying) return; /* 讀書時不主動搭話 */
     if (document.getElementById('cg').classList.contains('closed')) return;
     if (Date.now() - lastAct > 10 * 60000) return;
     asked++; ask('ask');
